@@ -114,7 +114,7 @@ impl BuiltIn for RunCommand {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
 
         Ok(match (stderr.is_empty(), stdout.is_empty()) {
-            (false, false) => (format!("stdout:\n{}stderr:\n{}", stderr, stdout), None),
+            (false, false) => (format!("stdout:\n{}\n\nstderr:\n{}", stderr, stdout), None),
             (false, true) => (format!("stderr:\n{}", stderr), None),
             (true, false) => (format!("stdout:\n{}", stdout), None),
             (true, true) => ("successfully run command".to_string(), None),

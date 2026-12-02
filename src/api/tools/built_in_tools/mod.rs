@@ -72,7 +72,10 @@ use image::{
     EditImage,
     ImageGeneration,
 };
-use other::Timestamp;
+use other::{
+    Timestamp,
+    ExtraAllowedPaths,
+};
 #[cfg(feature = "systemone-code-search")]
 use other::CodeSearch;
 
@@ -258,6 +261,7 @@ impl BuiltInTools {
             (Arc::new(Timestamp::new()), Group::Other),
             #[cfg(feature = "systemone-code-search")]
             (Arc::new(CodeSearch::new()), Group::Other),
+            (Arc::new(ExtraAllowedPaths::new()), Group::Other),
         ];
         let mut id_map: HashMap<String, SingleBuiltInTool> = HashMap::new(); // key: tool id, value: SingleBuiltInTool
         let mut groups: HashSet<Group> = HashSet::new(); // tool groups

@@ -21,6 +21,7 @@ use walkdir::WalkDir;
 use crate::{
     error::MyError,
     parse_paras::PARAS,
+    tools::built_in_tools::other::extra_allowed_path::is_extra_path_allowed,
 };
 
 /// convert requested_path to absolute path, normalize it, check exist
@@ -84,7 +85,7 @@ pub fn validate_path(allowed_path: &Vec<(PathBuf, PathBuf)>, requested_path: &Pa
 
     // Check if path is within allowed directories
     // Must account for both scenarios — the requested path may not exist yet, making canonicalization impossible.
-    if !allowed_path.iter().any(|(abs_dir, norm_dir)| normalized_requested.starts_with(abs_dir) || normalized_requested.starts_with(norm_dir)) {
+    if !allowed_path.iter().any(|(abs_dir, norm_dir)| normalized_requested.starts_with(abs_dir) || normalized_requested.starts_with(norm_dir)) && !is_extra_path_allowed(&normalized_requested) {
         let symlink_target = if contains_symlink(&absolute_path)? {
             "a symlink target path"
         } else {

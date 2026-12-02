@@ -562,7 +562,7 @@ fn get_maxage(m: &str) -> Result<Duration, MyError> {
 }
 
 /// get allowed path
-fn get_allowed_path(p: &str) -> Result<Vec<(PathBuf, PathBuf)>, MyError> {
+pub fn get_allowed_path(p: &str) -> Result<Vec<(PathBuf, PathBuf)>, MyError> {
     let mut allowed_path: Vec<(PathBuf, PathBuf)> = Vec::new();
     for i in p.split(",") {
         let tmp_path = Path::new(&i);
