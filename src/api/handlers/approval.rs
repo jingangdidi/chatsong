@@ -17,7 +17,7 @@ pub async fn approval(Query(params): Query<HashMap<String, String>>, uri: Origin
         let uuid = c.value().to_string();
         let approval = match params.get("approval") {
             Some(p) => {
-                event!(Level::INFO, "{} user approval: {}", uuid, p);
+                //event!(Level::INFO, "{} user approval: {}", uuid, p);
                 p.clone()
             },
             None => "false".to_string(), // 不允许

@@ -764,9 +764,9 @@ pub async fn run_tools(
                                         if try_count >= 3 {
                                             return Err(e)
                                         } else {
-                                            event!(Level::WARN, "{} call tool {} error, try again {}\n{}\nargs: {}", uuid, name_id[0], try_count, e, j.1);
+                                            event!(Level::WARN, "{} first call tool {} error, try again {}\n{}\nargs: {}", uuid, name_id[0], try_count, e, j.1);
                                             //continue 'outer
-                                            (format!("call tool {} error: {}", name_id[0], e), "text".to_string(), false)
+                                            (format!("first call tool {} error: {}", name_id[0], e), "text".to_string(), false)
                                         }
                                     } else {
                                         event!(Level::WARN, "{} call tool {} error, send this error to LLM\n{}\nargs: {}", uuid, name_id[0], e, j.1);
@@ -788,7 +788,8 @@ pub async fn run_tools(
                             } else {
                                 event!(Level::WARN, "{} call tool {}, raw args: {}", uuid, name_id[0], j.1);
                                 //event!(Level::WARN, "{} call tool {}, safe args: {}", uuid, name_id[0], safe_args);
-                                return Err(e)
+                                //return Err(e)
+                                (format!("call tool {} error: {}", name_id[0], e), "text".to_string(), false)
                             }
                         },
                     };
@@ -1253,7 +1254,7 @@ async fn try_call_tool(
                     alarm::flash();
                 }
                 match ask_approval(uuid, approval_msg, name_id[0] == "edit_file", sender.clone()).await?.as_ref() {
-                    "true" => (), // 允许
+                    "true" => event!(Level::INFO, "allowed to call tool {}", name_id[0]),
                     "false" => return Err(MyError::PlanModeError{info: format!("Not allowed to call this tool: {}", name_id[0])}), // 不允许
                     "skip" => return Err(MyError::PlanModeError{info: format!("skip, this tool has not been executed: {}", name_id[0])}), // 跳过
                     new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
@@ -1264,7 +1265,7 @@ async fn try_call_tool(
                     alarm::flash();
                 }
                 match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
-                    "true" => (), // 允许
+                    "true" => event!(Level::INFO, "allowed to call tool {}", name_id[0]),
                     "false" => return Err(MyError::PlanModeError{info: format!("Not allowed to call this mcp tool: {}", name_id[0])}), // 不允许
                     "skip" => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}", name_id[0])}), // 跳过
                     new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
@@ -2142,6 +2143,7 @@ async fn function_calling(
                         };
                         match ask_approval(uuid, approval_msg, name_id[0] == "edit_file", sender.clone()).await?.as_ref() {
                             "true" => { // 允许
+                                event!(Level::INFO, "allowed to call tool {}", name_id[0]);
                                 match PARAS.tools.run(name_id[1], &i.1) {
                                     Ok(r) => r.0,
                                     Err(e) => return Ok(Err(e)),
@@ -2160,6 +2162,7 @@ async fn function_calling(
                             };
                             match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
                                 "true" => { // 允许
+                                    event!(Level::INFO, "allowed to call tool {}", name_id[0]);
                                     match PARAS.tools.run(name_id[1], &i.1) {
                                         Ok(r) => r.0,
                                         Err(e) => return Ok(Err(e)),
@@ -2185,6 +2188,7 @@ async fn function_calling(
                         };
                         match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
                             "true" => { // 允许
+                                event!(Level::INFO, "allowed to call tool {}", name_id[0]);
                                 match PARAS.mcp_servers.run(&name_id, &i.1).await {
                                     Ok(r) => r.0,
                                     Err(e) => return Ok(Err(e)),
@@ -2254,6 +2258,7 @@ async fn ask_approval(uuid: &str, msg: String, is_diff: bool, sender: Sender<Vec
     }
     let tmp_approved: String; // false: 不允许, true: 允许, skip: 跳过, 其他信息: 跳过的新指示
     update_approval(uuid, None);
+    let mut count = 0;
     loop {
         if let Some(apv) = approved(uuid) {
             tmp_approved = apv;
@@ -2262,6 +2267,10 @@ async fn ask_approval(uuid: &str, msg: String, is_diff: bool, sender: Sender<Vec
         }
         // sleep 2 seconds
         sleep(Duration::from_secs(2)).await;
+        count += 1;
+        if count % 300 == 0 {
+            event!(Level::WARN, "already waiting approval {}min", count/30);
+        }
     }
     Ok(tmp_approved)
 }

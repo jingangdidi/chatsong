@@ -27,9 +27,6 @@ struct ExtraAllowedPath {
     /// 例如：./data、C:\Users\test\data
     specified_path: String,
 
-    /// 绝对路径
-    absolute_path: PathBuf,
-
     /// 规范化后的路径
     /// 该路径同时作为 EXTRA_ALLOWED_PATHS 的 HashMap key
     normalized_path: PathBuf,
@@ -48,10 +45,9 @@ fn resolve_allowed_paths(paths: &[String]) -> Result<Vec<ExtraAllowedPath>, MyEr
 
         let resolved_paths = get_allowed_path(specified_path)?;
 
-        for (absolute_path, normalized_path) in resolved_paths {
+        for (_absolute_path, normalized_path) in resolved_paths {
             result.push(ExtraAllowedPath {
                 specified_path: specified_path.to_string(),
-                absolute_path,
                 normalized_path,
             });
         }
@@ -72,6 +68,16 @@ pub fn is_extra_path_allowed(normalized_path: &Path) -> bool {
         .expect("EXTRA_ALLOWED_PATHS lock poisoned");
 
     allowed_paths.keys().any(|allowed_path| {normalized_path == *allowed_path || normalized_path.starts_with(allowed_path)})
+}
+
+/// 获取当前动态添加的允许路径
+pub fn get_extra_allowed_paths() -> Vec<PathBuf> {
+    EXTRA_ALLOWED_PATHS
+        .read()
+        .expect("EXTRA_ALLOWED_PATHS lock poisoned")
+        .keys()
+        .cloned()
+        .collect()
 }
 
 /// tool 参数
@@ -198,19 +204,10 @@ impl BuiltIn for ExtraAllowedPaths {
             } else {
                 let current = current_paths
                     .iter()
-                    .map(|path| {
-                        format!(
-                            "specified_path: {}\nabsolute_path: {}\nnormalized_path: {}",
-                            path.specified_path,
-                            path.absolute_path.display(),
-                            path.normalized_path.display()
-                        )
-                    })
+                    .map(|path| {path.normalized_path.display().to_string()})
                     .collect::<Vec<_>>()
                     .join("\n\n");
-
-                output.push(format!("Currently added paths:\n{}", current
-                ));
+                output.push(format!("Currently added paths:\n{}", current));
             }
         }
 

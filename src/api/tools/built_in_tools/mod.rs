@@ -118,6 +118,7 @@ pub trait BuiltIn: Send + Sync {
 #[derive(Clone, Hash, Eq, PartialEq)]
 pub enum Group {
     FileSystem,
+    ReadOnly,
     #[cfg(feature = "tree-sitter")]
     Codebase,
     Web,
@@ -137,6 +138,7 @@ impl Group {
     pub fn to_string(&self) -> String {
         match self {
             Group::FileSystem => "file system".to_string(),
+            Group::ReadOnly => "read only".to_string(),
             #[cfg(feature = "tree-sitter")]
             Group::Codebase => "codebase".to_string(),
             Group::Web => "web".to_string(),
@@ -156,6 +158,7 @@ impl Group {
     fn from_str(g: &str) -> Result<Self, MyError> {
         match g {
             "file system" => Ok(Group::FileSystem),
+            "read only" => Ok(Group::ReadOnly),
             #[cfg(feature = "tree-sitter")]
             "codebase" => Ok(Group::Codebase),
             "web" => Ok(Group::Web),
@@ -217,6 +220,19 @@ impl BuiltInTools {
             (Arc::new(WriteFile::new()), Group::FileSystem),
             (Arc::new(ZipDirectory::new()), Group::FileSystem),
             (Arc::new(ZipFiles::new()), Group::FileSystem),
+            // file system (read only)
+            (Arc::new(CalculateDirectorySize::new()), Group::ReadOnly),
+            (Arc::new(DirectoryTree::new()), Group::ReadOnly),
+            (Arc::new(GetFileInfo::new()), Group::ReadOnly),
+            (Arc::new(ListAllowedDirectories::new()), Group::ReadOnly),
+            (Arc::new(ListDirectory::new()), Group::ReadOnly),
+            (Arc::new(ListDirectoryWithSizes::new()), Group::ReadOnly),
+            (Arc::new(HeadFile::new()), Group::ReadOnly),
+            (Arc::new(ReadFile::new()), Group::ReadOnly),
+            (Arc::new(ReadMultipleFiles::new()), Group::ReadOnly),
+            (Arc::new(SearchFiles::new()), Group::ReadOnly),
+            (Arc::new(SearchFilesContent::new()), Group::ReadOnly),
+            (Arc::new(TailFile::new()), Group::ReadOnly),
             // codebase
             #[cfg(feature = "tree-sitter")]
             (Arc::new(GetCodebaseFileTree::new()), Group::Codebase),

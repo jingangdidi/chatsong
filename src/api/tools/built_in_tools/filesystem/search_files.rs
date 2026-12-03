@@ -40,7 +40,7 @@ impl BuiltIn for SearchFiles {
 
     /// get tool description
     fn description(&self) -> String {
-        "Recursively search for files and directories matching a pattern. Searches through all subdirectories from the starting path. The search is case-insensitive and matches partial names. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.".to_string()
+        "WARNING: Searching a large directory tree can be very slow. If you are unsure where to search, use list_directory to inspect the directory structure first, then set root_path to the smallest relevant directory. Recursively search for files and directories matching a pattern. Searches through all subdirectories from the starting path. The search is case-insensitive and matches partial names. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.".to_string()
     }
 
     /// get tool schema
@@ -49,7 +49,7 @@ impl BuiltIn for SearchFiles {
             "properties": {
                 "root_path": {
                     "type": "string",
-                    "description": "The directory path to search in.",
+                    "description": "The directory path to search in. Do not use a large project root, home directory, or drive unless absolutely necessary. Inspect the directory structure first.",
                 },
                 "include_pattern": {
                     "type": "string",

@@ -254,7 +254,7 @@ impl BuiltIn for SearchFilesContent {
 
     /// get tool description
     fn description(&self) -> String {
-        "Searches for text or regex patterns in the content of files matching a GLOB pattern. Returns detailed matches with file path, line number, column number and a preview of matched text. By default, it performs a literal text search; if the 'is_regex' parameter is set to true, it performs a regular expression (regex) search instead. Ideal for finding specific code, comments, or text when you don’t know their exact location.".to_string()
+        "WARNING: Searching file contents in a large directory tree can be very slow. If you are unsure where to search, use list_directory to inspect the directory structure first, then set root_path to the smallest relevant directory. Searches for text or regex patterns in the content of files matching a GLOB pattern. Returns detailed matches with file path, line number, column number and a preview of matched text. By default, it performs a literal text search; if the 'is_regex' parameter is set to true, it performs a regular expression (regex) search instead. Ideal for finding specific code, comments, or text when you don’t know their exact location.".to_string()
     }
 
     /// get tool schema
@@ -263,7 +263,7 @@ impl BuiltIn for SearchFilesContent {
             "properties": {
                 "root_path": {
                     "type": "string",
-                    "description": "The file or directory path to search in.",
+                    "description": "The file or directory path to search in. Inspect the directory structure first. Searching a large directory recursively may take a very long time.",
                 },
                 "pattern": {
                     "type": "string",
