@@ -1,5 +1,6 @@
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
+use tracing::{event, Level};
 
 use grep::{
     matcher::{
@@ -290,6 +291,7 @@ impl BuiltIn for SearchFilesContent {
 
     /// run tool
     fn run(&self, args: &str) -> Result<(String, Option<String>), MyError> {
+        event!(Level::INFO, "search files content: {}", args);
         //let params: Params = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
         let params: Params = parse_tool_args(args, ArgFixSpec{ array_fields: Some(vec!["exclude_patterns".to_string()]), object_fields: None })?;
         let files_iter = search_files_helper(&params.root_path.replace("\\", "/"), params.pattern.clone(), params.exclude_patterns.clone())?;

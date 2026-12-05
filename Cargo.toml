@@ -109,6 +109,10 @@ xcap = { version = "0.9.8", optional = true }
 # floating alarm
 eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"], optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = { version = "0.4", optional = true }
+libc = { version = "0.2", optional = true }
+
 [features]
 default = []
 
@@ -133,3 +137,6 @@ screen-capture = ["xcap"]
 systemone-code-search = []
 
 alarm = ["eframe"]
+
+run-x-linux-landlock = ["dep:landlock", "dep:libc"]
+run-x-linux-bwrap = []

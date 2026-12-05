@@ -30,25 +30,27 @@ struct ExtraAllowedPath {
     /// 规范化后的路径
     /// 该路径同时作为 EXTRA_ALLOWED_PATHS 的 HashMap key
     normalized_path: PathBuf,
+
+    /// 是否有写权限，默认false只读
+    write: bool,
 }
 
 /// 将 Vec<String> 转换成 ExtraAllowedPath
-fn resolve_allowed_paths(paths: &[String]) -> Result<Vec<ExtraAllowedPath>, MyError> {
+fn resolve_allowed_paths<'a>(paths: impl IntoIterator<Item = (&'a str, bool)>) -> Result<Vec<ExtraAllowedPath>, MyError> {
     let mut result = Vec::new();
 
-    for path in paths {
+    for (path, write) in paths {
         let specified_path = path.trim();
 
         if specified_path.is_empty() {
             continue
         }
 
-        let resolved_paths = get_allowed_path(specified_path)?;
-
-        for (_absolute_path, normalized_path) in resolved_paths {
+        for (_absolute_path, normalized_path) in get_allowed_path(specified_path)? {
             result.push(ExtraAllowedPath {
                 specified_path: specified_path.to_string(),
                 normalized_path,
+                write,
             });
         }
     }
@@ -80,11 +82,52 @@ pub fn get_extra_allowed_paths() -> Vec<PathBuf> {
         .collect()
 }
 
+pub fn get_extra_allowed_path_rules() -> Result<Vec<(PathBuf, bool)>, MyError> {
+    let paths = EXTRA_ALLOWED_PATHS.read().map_err(|error| MyError::OtherError {info: format!("EXTRA_ALLOWED_PATHS lock poisoned: {error}")})?;
+    Ok(paths
+        .iter()
+        .map(|(path, entry)| (path.clone(), entry.write))
+        .collect())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddPathOptions {
+    pub path: String,
+    #[serde(default)]
+    pub write: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum AddPath {
+    Path(String),
+    WithAccess(AddPathOptions),
+}
+
+impl AddPath {
+    fn path_and_write(&self) -> (&str, bool) {
+        match self {
+            Self::Path(path) => (path.as_str(), false),
+            Self::WithAccess(options) => (options.path.as_str(), options.write),
+        }
+    }
+}
+
+fn access_label(write: bool, is_en: bool) -> &'static str {
+    match (write, is_en) {
+        (true, true) => "read/write",
+        (false, true) => "read-only",
+        (true, false) => "可读写",
+        (false, false) => "只读",
+    }
+}
+
 /// tool 参数
 #[derive(Debug, Deserialize)]
 pub struct Params {
     /// 要增加的路径
-    pub add_paths: Vec<String>,
+    pub add_paths: Vec<AddPath>,
 
     /// 要移除的路径
     pub remove_paths: Vec<String>,
@@ -110,7 +153,7 @@ impl BuiltIn for ExtraAllowedPaths {
 
     /// tool 描述。
     fn description(&self) -> String {
-        "Add or remove dynamically allowed directory paths and optionally list all currently added paths.".to_string()
+        "Add, update, remove, or list allowed paths. When adding a path, set `write` to `true` to allow writes. Paths are read-only by default.".to_string()
     }
 
     /// tool schema。
@@ -121,9 +164,24 @@ impl BuiltIn for ExtraAllowedPaths {
                 "add_paths": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "anyOf": [
+                            { "type": "string" },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "path": { "type": "string" },
+                                    "write": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Set to true to allow writes in this directory and its subdirectories in the Linux command and script sandbox."
+                                    }
+                                },
+                                "required": ["path"],
+                                "additionalProperties": false
+                            }
+                        ]
                     },
-                    "description": "Paths to add to the dynamic allowed-path list."
+                    "description": "Directories to add or update. Each item is either a path string, such as \"/data/reference\", or an object, such as {\"path\": \"/data/work\", \"write\": true}. A string, an omitted write field, or write: false means read-only. Re-adding an existing directory applies the permission from this request."
                 },
                 "remove_paths": {
                     "type": "array",
@@ -149,9 +207,9 @@ impl BuiltIn for ExtraAllowedPaths {
     fn run(&self, args: &str) -> Result<(String, Option<String>), MyError> {
         let params: Params = parse_tool_args(args, ArgFixSpec {array_fields: Some(vec!["add_paths".to_string(), "remove_paths".to_string()]), object_fields: None})?;
 
-        let paths_to_add = resolve_allowed_paths(&params.add_paths)?;
+        let paths_to_add = resolve_allowed_paths(params.add_paths.iter().map(AddPath::path_and_write))?;
 
-        let paths_to_remove = resolve_allowed_paths(&params.remove_paths)?;
+        let paths_to_remove = resolve_allowed_paths(params.remove_paths.iter().map(|path| (path.as_str(), false)))?;
 
         let mut allowed_paths = EXTRA_ALLOWED_PATHS
             .write()
@@ -159,6 +217,7 @@ impl BuiltIn for ExtraAllowedPaths {
             .map_err(|e| MyError::OtherError{info: format!("EXTRA_ALLOWED_PATHS lock poisoned: {}", e)})?;
 
         let mut added_paths = Vec::new();
+        let mut updated_paths = Vec::new();
         let mut removed_paths = Vec::new();
 
         // 增加路径
@@ -167,9 +226,16 @@ impl BuiltIn for ExtraAllowedPaths {
         for path in paths_to_add {
             let key = path.normalized_path.clone();
 
-            if let Entry::Vacant(entry) = allowed_paths.entry(key) {
-                added_paths.push(path.specified_path.clone());
-                entry.insert(path);
+            match allowed_paths.entry(key) {
+                Entry::Vacant(entry) => {
+                    added_paths.push(format!("{} ({})", path.specified_path, access_label(path.write, true)));
+                    entry.insert(path);
+                },
+                Entry::Occupied(mut entry) if entry.get().write != path.write => {
+                    entry.get_mut().write = path.write;
+                    updated_paths.push(format!("{} ({})", path.specified_path, access_label(path.write, true)));
+                },
+                Entry::Occupied(_) => (),
             }
         }
 
@@ -189,6 +255,10 @@ impl BuiltIn for ExtraAllowedPaths {
             output.push(format!("Added paths:\n{}", added_paths.join("\n")));
         }
 
+        if !updated_paths.is_empty() {
+            output.push(format!("Updated path permissions:\n{}", updated_paths.join("\n")));
+        }
+
         if !removed_paths.is_empty() {
             output.push(format!("Removed paths:\n{}", removed_paths.join("\n")));
         }
@@ -204,9 +274,9 @@ impl BuiltIn for ExtraAllowedPaths {
             } else {
                 let current = current_paths
                     .iter()
-                    .map(|path| {path.normalized_path.display().to_string()})
+                    .map(|path| {format!("{} ({})", path.normalized_path.display(), access_label(path.write, true))})
                     .collect::<Vec<_>>()
-                    .join("\n\n");
+                    .join("\n");
                 output.push(format!("Currently added paths:\n{}", current));
             }
         }
@@ -230,7 +300,15 @@ impl BuiltIn for ExtraAllowedPaths {
         let add_paths = if params.add_paths.is_empty() {
             "none".to_string()
         } else {
-            params.add_paths.join(", ")
+            params
+                .add_paths
+                .iter()
+                .map(|entry| {
+                    let (path, write) = entry.path_and_write();
+                    format!("{path} ({})", access_label(write, is_en))
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
         };
 
         let remove_paths = if params.remove_paths.is_empty() {
@@ -242,7 +320,7 @@ impl BuiltIn for ExtraAllowedPaths {
         if is_en {
             Ok(Some(format!(
                 "Do you allow calling the extra_allowed_paths tool?\n\
-                 Paths to add: {}\n\
+                 Paths to add or update: {}\n\
                  Paths to remove: {}\n",
                 add_paths,
                 remove_paths
@@ -250,7 +328,7 @@ impl BuiltIn for ExtraAllowedPaths {
         } else {
             Ok(Some(format!(
                 "是否允许调用 extra_allowed_paths 工具？\n\
-                 要添加的路径：{}\n\
+                 要添加或更新的路径：{}\n\
                  要移除的路径：{}\n",
                 add_paths,
                 remove_paths

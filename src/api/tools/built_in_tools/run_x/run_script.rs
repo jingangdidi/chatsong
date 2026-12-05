@@ -135,6 +135,7 @@ impl BuiltIn for RunScript {
         */
 
         // 执行并捕获输出
+        /*
         // 注意：使用 .output() 比 spawn -> wait -> read 更安全，可避免管道缓冲区死锁
         let output = tool_cmd
             .output() // 捕获 stdout 和 stderr
@@ -145,6 +146,9 @@ impl BuiltIn for RunScript {
         if !output.status.success() {
             return Err(MyError::CommandError{info: format!("execute `{} {}{}` failed with status: {}", interpreter, &params.script, args_string, output.status)})
         }
+        */
+        let invocation = format!("{} {}{}", interpreter, params.script, args_string);
+        let output = super::run_output(&mut tool_cmd, &invocation)?;
 
         // 格式化结果
         let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
