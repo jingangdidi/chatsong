@@ -67,6 +67,15 @@ impl DataType {
         }
     }
 
+    // 该数据类型是否是临时隐藏
+    pub fn is_tmp_hide(&self) -> bool {
+        if let DataType::Hide((_, _, d)) = self {
+            !*d
+        } else {
+            false
+        }
+    }
+
     // 将当前DataType转为DataType::Hide，并返回是否做了转换
     fn to_hide(&mut self, del: bool) -> bool {
         match self {
@@ -356,7 +365,7 @@ impl Info {
         self.save = false;
         // 恢复隐藏的信息
         for i in 0..self.messages.len() {
-            if self.messages[i].data.is_hide() {
+            if self.messages[i].data.is_tmp_hide() {
                 self.restore_msg(i);
             }
         }
@@ -1490,7 +1499,7 @@ pub fn get_log_for_display(uuid: &str, for_template: bool) -> (usize, usize, usi
     }
     let info = data.get_mut(uuid).unwrap(); // 此时该uuid一定在服务端data中，这里直接unwrap
     for i in 0..info.messages.len() {
-        if info.messages[i].data.is_hide() {
+        if info.messages[i].data.is_tmp_hide() {
             info.restore_msg(i);
         }
     }
