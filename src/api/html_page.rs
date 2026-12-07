@@ -560,9 +560,9 @@ impl PageInfo {
                     placeholder: Some("uuid for log".to_string()),
                 },
                 uuid_drop: LeftInfo{ // 下拉相关uuid
-                    label:       "related UUIDs".to_string(),
+                    label:       "select chat".to_string(),
                     title:       "implement seamless transitions and reuse across related conversations, enabling fluid navigation between distinct dialogues".to_string(),
-                    disabled:    Some("select uuid".to_string()),
+                    disabled:    Some("select chat".to_string()),
                     option:      None,
                     placeholder: None,
                 },
@@ -730,9 +730,9 @@ impl PageInfo {
                     placeholder: Some("uuid for log".to_string()),
                 },
                 uuid_drop: LeftInfo{ // 下拉相关uuid
-                    label:       "相关uuid".to_string(),
+                    label:       "选择对话".to_string(),
                     title:       "与当前对话直接相关的其他对话，实现不同对话间跳转复用".to_string(),
-                    disabled:    Some("选择uuid".to_string()),
+                    disabled:    Some("选择对话".to_string()),
                     option:      None,
                     placeholder: None,
                 },
