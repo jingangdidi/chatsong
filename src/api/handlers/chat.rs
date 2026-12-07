@@ -89,7 +89,10 @@ use crate::{
         SelectedTools,
         run_tools,
         run_tools_with_plan,
-        built_in_tools::goal::render_init_goal_prompt,
+        built_in_tools::{
+            goal::render_init_goal_prompt,
+            hacker_news::run_single_llm,
+        },
     },
     skills::SelectedSkills,
     api::handlers::{
@@ -173,6 +176,26 @@ Do not include any heading or title for the summary.
 
 Output only the summary of the current state of the conversation and nothing else.
 "###;
+
+const CHAT_NAME_ZH: &str = r###"你是一名对话标题生成器。请根据下面的用户输入内容，总结出一个能准确概括核心主题的对话名。
+
+要求：
+1. 只输出对话名，不要解释、不要加引号、不要加标点；
+2. 中文不超过10个汉字，英文不超过10个单词；
+3. 使用与用户输入一致的主要语言；
+4. 避免“对话、总结、关于”等泛词。
+
+用户输入："###;
+
+const CHAT_NAME_EN: &str = r###"You are a conversation title generator. Based on the user input below, summarize it into a conversation title that accurately captures the core topic.
+
+Requirements:
+1. Output only the title, with no explanation, quotes, or punctuation;
+2. Use no more than 10 Chinese characters or 10 English words;
+3. Use the main language of the user input;
+4. Avoid generic words such as "conversation", "summary", or "about".
+
+User input: "###;
 
 /// 页面左侧显示的信息
 #[derive(Serialize)]
@@ -873,8 +896,8 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     update_schedule_complex(
                         client_para.uuid.clone(),
                         client_para.model.clone(),
-                        client_para.api_key,
-                        client_para.endpoint,
+                        client_para.api_key.clone(),
+                        client_para.endpoint.clone(),
                         client_para.reasoning,
                         client_para.effort,
                         client_para.selected_tools,
@@ -895,7 +918,16 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     if client_para.web_search { // 使用网络搜索，需记录原始问题
                         insert_message(&client_para.uuid, m, None, Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), true, DataType::Raw(body.clone()), client_para.qa_msg_p, &client_para.model, client_para.chat_name, client_para.load_uuid);
                     } else {
-                        insert_message(&client_para.uuid, m, None, Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), false, DataType::Normal, client_para.qa_msg_p, &client_para.model, client_para.chat_name, client_para.load_uuid);
+                        let chat_name = match client_para.chat_name {
+                            Some(n) => if n.is_empty() { // 开启新对话时，根据用户输入内容总结对话名
+                                let content = format!("{}{}", if PARAS.english { CHAT_NAME_EN } else { CHAT_NAME_ZH }, body);
+                                Some(run_single_llm(&client_para.uuid, content, client_para.api_key, client_para.endpoint, client_para.model.clone()).await?)
+                            } else {
+                                Some(n)
+                            },
+                            None => None,
+                        };
+                        insert_message(&client_para.uuid, m, None, Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), false, DataType::Normal, client_para.qa_msg_p, &client_para.model, chat_name, client_para.load_uuid);
                     }
                 }
             } else {
