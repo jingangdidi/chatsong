@@ -314,7 +314,13 @@ impl BuiltIn for SearchFilesContent {
     }
 
     /// get approval message
-    fn get_approval(&self, _args: &str, _info: Option<String>, _is_en: bool) -> Result<Option<String>, MyError> {
-        Ok(None)
+    fn get_approval(&self, args: &str, info: Option<String>, is_en: bool) -> Result<Option<String>, MyError> {
+        //let params: Params = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
+        let params: Params = parse_tool_args(args, ArgFixSpec{ array_fields: None, object_fields: None })?;
+        if is_en {
+            Ok(Some(format!("Do you allow calling the search_files_content tool to search within this path: {}?\n{}", params.root_path, info.unwrap_or_default())))
+        } else {
+            Ok(Some(format!("是否允许调用 search_files_content 工具在这个路径进行搜索: {}？\n{}", params.root_path, info.unwrap_or_default())))
+        }
     }
 }
