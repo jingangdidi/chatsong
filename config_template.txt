@@ -179,7 +179,7 @@
 "#,
         ),
     ],
-    mcp_servers: [
+    mcp_stdio_servers: [
         StdIoServer(
             command: "./rust-mcp-filesystem",
             args: [
@@ -193,6 +193,15 @@
                 "excel-mcp-server",
                 "stdio",
             ],
+        ),
+    ],
+    mcp_http_servers: [
+        HttpServer(
+            url: "http://192.168.1.20:8080/mcp", // streamable http
+            name: Some("tool name"), // optional, default serverInfo.name
+            headers: Some({ "Authorization": "Bearer xxx" }), // optional
+            accept_invalid_certs: false, // accept self-signed certificate
+            timeout_secs: Some(600), // optional, default 600
         ),
     ]
 )

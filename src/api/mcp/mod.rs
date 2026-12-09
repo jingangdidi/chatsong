@@ -13,8 +13,10 @@ use crate::{
 mod protocol_version_2025_06_18;
 mod protocol_version_2025_11_25;
 pub mod stdio;
+pub mod http;
 
 use stdio::StdIoServers;
+use http::HttpServers;
 
 /// initialize request
 pub trait InitRequest {
@@ -121,16 +123,22 @@ pub trait MyMcp {
 /// all servers: stdio tools & http tools
 pub struct McpServers {
     stdio: StdIoServers,
-    //http:  ExternalTools,
+    http:  HttpServers,
     pub html: String, // html pulldown options
 }
 
 impl McpServers {
     /// create new Tools based on config file
-    pub fn new(stdio: StdIoServers, english: bool) -> Self {
-        let mut options: Vec<String> = Vec::with_capacity(2 + stdio.id_map.len() * 2 + stdio.tools.len());
-        // stdio pulldown options
-        if !stdio.tools.is_empty() {
+    pub fn new(stdio: StdIoServers, http: HttpServers, english: bool) -> Self {
+        // merge stdio tools and http tools, sort by server name and then tool name
+        let mut all_tools: Vec<ToolInfo> = Vec::with_capacity(stdio.tools.len() + http.tools.len());
+        all_tools.extend(stdio.tools.iter().cloned());
+        all_tools.extend(http.tools.iter().cloned());
+        all_tools.sort_by(|a, b| a.server_name.cmp(&b.server_name).then_with(|| a.name.cmp(&b.name)));
+
+        let mut options: Vec<String> = Vec::with_capacity(2 + stdio.id_map.len() * 2 + all_tools.len());
+        // stdio & http pulldown options
+        if !all_tools.is_empty() {
             if english {
                 options.push("<optgroup label='MCP tools'>".to_string());
                 options.push("                    <option value='select_all_mcp'>🟡 select all MCP tools</option>".to_string());
@@ -138,14 +146,14 @@ impl McpServers {
                 options.push("<optgroup label='MCP工具'>".to_string());
                 options.push("                    <option value='select_all_mcp'>🟡 选择所有MCP工具</option>".to_string());
             }
-            let mut server_name = &stdio.tools[0].server_name;
+            let mut server_name = &all_tools[0].server_name;
             options.push(format!("                    <option disabled>--{}--</option>", server_name));
             if english {
-                options.push(format!("                    <option value='mcp_server_{}' data-tool-group='{}' data-tool-group-option='true'>🟡 select all {}</option>", &stdio.tools[0].id, server_name, server_name));
+                options.push(format!("                    <option value='mcp_server_{}' data-tool-group='{}' data-tool-group-option='true'>🟡 select all {}</option>", &all_tools[0].id, server_name, server_name));
             } else {
-                options.push(format!("                    <option value='mcp_server_{}' data-tool-group='{}' data-tool-group-option='true'>🟡 选择所有{}</option>", &stdio.tools[0].id, server_name, server_name));
+                options.push(format!("                    <option value='mcp_server_{}' data-tool-group='{}' data-tool-group-option='true'>🟡 选择所有{}</option>", &all_tools[0].id, server_name, server_name));
             }
-            for tool in &stdio.tools {
+            for tool in &all_tools {
                 if server_name != &tool.server_name {
                     server_name = &tool.server_name;
                     options.push(format!("                    <option disabled>--{}--</option>", server_name));
@@ -164,13 +172,15 @@ impl McpServers {
             options.push("                </optgroup>".to_string());
         }
         // return
-        Self {stdio, html: options.join("\n")}
+        Self {stdio, http, html: options.join("\n")}
     }
 
     /// run tool
     pub async fn run(&self, name_id: &[&str], args: &str) -> Result<(String, Option<String>), MyError> {
         if self.stdio.id_map.contains_key(name_id[1]) {
             self.stdio.run(name_id[1], name_id[0], args).await
+        } else if self.http.id_map.contains_key(name_id[1]) {
+            self.http.run(name_id[1], name_id[0], args).await
         } else {
             Err(MyError::ToolNotExistError{id: name_id[1].to_string(), info: "Tools::run()".to_string()})
         }
@@ -183,23 +193,36 @@ impl McpServers {
         let selected_tools_vec = match selected_tools {
             Some(s) => match s {
                 SelectedTools::All | SelectedTools::AllMcp => { // all tools
-                    self.stdio.select_all_tools()
-                    //self.http.select_all_tools()
+                    let mut v = self.stdio.select_all_tools();
+                    v.extend(self.http.select_all_tools());
+                    v
                 },
                 SelectedTools::AllBuiltIn => Vec::new(), // all built-in tools
                 SelectedTools::AllExternal => Vec::new(), // all external tools
                 SelectedTools::Group(_) => Vec::new(), // built-in group, select all tools of one group
                 SelectedTools::Single(_) => Vec::new(), // single built-in or external tool id
-                SelectedTools::McpServer(server_id) => self.stdio.select_tools_by_server_id(server_id), // single mcp server id, start with `mcp_server_`, select all tools of one server
-                SelectedTools::Multiple(multiple) => self.stdio.select_multiple_tools(&multiple),
-                SelectedTools::McpTool(name_id) => self.stdio.select_tool_by_name_and_id(name_id), // single mcp tool `name__id`, select by tool name and server id
+                SelectedTools::McpServer(server_id) => { // single mcp server id, start with `mcp_server_`, select all tools of one server
+                    let mut v = self.stdio.select_tools_by_server_id(server_id);
+                    v.extend(self.http.select_tools_by_server_id(server_id));
+                    v
+                },
+                SelectedTools::Multiple(multiple) => {
+                    let mut v = self.stdio.select_multiple_tools(multiple);
+                    v.extend(self.http.select_multiple_tools(multiple));
+                    v
+                },
+                SelectedTools::McpTool(name_id) => { // single mcp tool `name__id`, select by tool name and server id
+                    let mut v = self.stdio.select_tool_by_name_and_id(name_id);
+                    v.extend(self.http.select_tool_by_name_and_id(name_id));
+                    v
+                },
             },
             None => Vec::new(), // not select any tool
         };
         // get name, description and schema
         let mut tools: Vec<ChatCompletionTool> = Vec::new();
-        let desc_and_schema = self.stdio.get_desc_and_schema(selected_tools_vec);
-        //desc_and_schema.extend(self.http.get_desc_and_schema());
+        let mut desc_and_schema = self.stdio.get_desc_and_schema(selected_tools_vec.clone());
+        desc_and_schema.extend(self.http.get_desc_and_schema(selected_tools_vec));
         for tool in desc_and_schema {
             tools.push(
                 ChatCompletionTool {
@@ -217,12 +240,14 @@ impl McpServers {
 
     /// get all tools info, return vector of (uuid, name, description)
     pub fn get_all_tools_info(&self) -> Vec<(String, String, String)> {
-        self.stdio.get_all_tools_info()
+        let mut tools = self.stdio.get_all_tools_info();
+        tools.extend(self.http.get_all_tools_info());
+        tools
     }
 
     /// get approval message
     pub fn get_approval(&self, name_id: &[&str], args: &str, info: Option<String>, is_en: bool) -> Result<Option<String>, MyError> {
-        if self.stdio.id_map.contains_key(name_id[1]) {
+        if self.stdio.id_map.contains_key(name_id[1]) || self.http.id_map.contains_key(name_id[1]) {
             if is_en {
                 Ok(Some(format!("Do you allow calling the MCP {} ({}) tool?{}", name_id[0], args, info.unwrap_or_default())))
             } else {
@@ -235,15 +260,12 @@ impl McpServers {
 
     /// check contain server id
     pub fn contain_server_id(&self, id: &str) -> bool {
-        if self.stdio.id_map.contains_key(id) {
-            true
-        } else {
-            false
-        }
+        self.stdio.id_map.contains_key(id) || self.http.id_map.contains_key(id)
     }
 
     // close all mcp servers
     pub async fn close_all(&self) {
         self.stdio.close_all().await;
+        self.http.close_all().await;
     }
 }

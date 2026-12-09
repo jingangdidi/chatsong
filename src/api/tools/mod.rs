@@ -1259,17 +1259,6 @@ async fn try_call_tool(
                     "skip" => return Err(MyError::PlanModeError{info: format!("skip, this tool has not been executed: {}", name_id[0])}), // 跳过
                     new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
                 }
-            } else if let Some(approval_msg) = PARAS.mcp_servers.get_approval(name_id, paras, info, PARAS.english)? { // 所有 MCP 工具都需要允许
-                #[cfg(feature = "alarm")]
-                if is_local {
-                    alarm::flash();
-                }
-                match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
-                    "true" => event!(Level::INFO, "allowed to call tool {}", name_id[0]),
-                    "false" => return Err(MyError::PlanModeError{info: format!("Not allowed to call this mcp tool: {}", name_id[0])}), // 不允许
-                    "skip" => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}", name_id[0])}), // 跳过
-                    new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
-                }
             }
         }
         // 调用工具
@@ -1445,6 +1434,21 @@ async fn try_call_tool(
             _ => Ok(PARAS.tools.run(name_id[1], paras)),
         }
     } else if PARAS.mcp_servers.contain_server_id(name_id[1]) {
+        // 所有 MCP 工具都需要用户允许
+        if !PARAS.approval_all && is_safe(uuid) {
+            if let Some(approval_msg) = PARAS.mcp_servers.get_approval(name_id, paras, info, PARAS.english)? {
+                #[cfg(feature = "alarm")]
+                if is_local {
+                    alarm::flash();
+                }
+                match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
+                    "true" => event!(Level::INFO, "allowed to call mcp tool {}", name_id[0]),
+                    "false" => return Err(MyError::PlanModeError{info: format!("Not allowed to call this mcp tool: {}", name_id[0])}), // 不允许
+                    "skip" => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}", name_id[0])}), // 跳过
+                    new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this mcp tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
+                }
+            }
+        }
         Ok(PARAS.mcp_servers.run(&name_id, paras).await)
     } else {
         return Ok(Err(MyError::ToolNotExistError{id: name_id[1].to_string(), info: "run_tools".to_string()}))

@@ -89,9 +89,9 @@ impl BuiltIn for SearchFiles {
         //let params: Params = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
         let params: Params = parse_tool_args(args, ArgFixSpec{ array_fields: None, object_fields: None })?;
         if is_en {
-            Ok(Some(format!("Do you allow calling the search_files tool to search this path: {}?\ninclude_pattern: {}\nexclude_patterns: {:?}", params.root_path, params.include_pattern, params.exclude_patterns)))
+            Ok(Some(format!("Do you allow calling the search_files tool to search this path: {}? include_pattern: {}, exclude_patterns: {:?}", params.root_path, params.include_pattern, params.exclude_patterns)))
         } else {
-            Ok(Some(format!("是否允许调用 search_files 工具对这个路径进行搜索: {}？\ninclude_pattern: {}\nexclude_patterns: {:?}", params.root_path, params.include_pattern, params.exclude_patterns)))
+            Ok(Some(format!("是否允许调用 search_files 工具对这个路径进行搜索: {}？ include_pattern: {}, exclude_patterns: {:?}", params.root_path, params.include_pattern, params.exclude_patterns)))
         }
     }
 }

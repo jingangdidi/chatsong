@@ -318,9 +318,9 @@ impl BuiltIn for SearchFilesContent {
         //let params: Params = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
         let params: Params = parse_tool_args(args, ArgFixSpec{ array_fields: None, object_fields: None })?;
         if is_en {
-            Ok(Some(format!("Do you allow calling the search_files_content tool to search within this path: {}?\nquery: {}\npattern: {}\nexclude_patterns: {:?}", params.root_path, params.query, params.pattern, params.exclude_patterns)))
+            Ok(Some(format!("Do you allow calling the search_files_content tool to search within this path: {}? query: {}, pattern: {}, exclude_patterns: {:?}", params.root_path, params.query, params.pattern, params.exclude_patterns)))
         } else {
-            Ok(Some(format!("是否允许调用 search_files_content 工具在这个路径进行搜索: {}？\nquery: {}\npattern: {}\nexclude_patterns: {:?}", params.root_path, params.query, params.pattern, params.exclude_patterns)))
+            Ok(Some(format!("是否允许调用 search_files_content 工具在这个路径进行搜索: {}？ query: {}, pattern: {}, exclude_patterns: {:?}", params.root_path, params.query, params.pattern, params.exclude_patterns)))
         }
     }
 }

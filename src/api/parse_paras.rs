@@ -35,6 +35,10 @@ use crate::{
             StdIoServer,
             StdIoServers,
         },
+        http::{
+            HttpServer,
+            HttpServers,
+        },
     },
     skills::{Skills, SkillManager},
 };
@@ -409,7 +413,7 @@ pub async fn parse_para() -> Result<ParsedParas, MyError> {
         },
         outpath: outpath.clone(), // 输出结果路径，不存在则创建，已存在则删除其中的空uuid文件夹，默认./chat-log，不需要加上`/`或`\`后缀（加上了会自动去除），保存chat记录、生成的图片、音频等
         tools: Tools::new(other_para.external_tools, english)?, // all tools
-        mcp_servers: McpServers::new(other_para.mcp_servers, english), // mcp servers
+        mcp_servers: McpServers::new(other_para.mcp_stdio_servers, other_para.mcp_http_servers, english), // mcp servers
         skills: {
             let skills_path = match para.skills {
                 Some(s) => Some(PathBuf::from(&s)),
@@ -747,7 +751,9 @@ struct Para {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     external_tools:    Vec<SingleExternalTool>, // external tools
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    mcp_servers:       Vec<StdIoServer>,        // mcp servers, currently only support stdio, not http
+    mcp_stdio_servers: Vec<StdIoServer>,        // mcp stdio servers
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mcp_http_servers:  Vec<HttpServer>,         // mcp http servers
 }
 
 //#[derive(Deserialize)]
@@ -768,7 +774,8 @@ struct OptherPara {
     outpath:           String,                      // 问答结果输出路径
     prompt:            HashMap<usize, [String; 2]>, // key: 序号，value: [prompt名称, prompt内容]
     external_tools:    ExternalTools,               // external tools
-    mcp_servers:       StdIoServers,                // mcp servers, currently only support stdio, not http
+    mcp_stdio_servers: StdIoServers,                // mcp stdio servers
+    mcp_http_servers:  HttpServers,                 // mcp http servers
 }
 
 /// 支持的所有api
@@ -877,17 +884,18 @@ impl Api {
         let prompt: HashMap<usize, [String; 2]> = all_para.prompts.into_iter().enumerate().map(|(i, p)| (i+1, [p.name, p.content])).collect();
         // get mcp servers
         /*
-        let mcp_servers = {
+        let mcp_stdio_servers = {
             let handle = thread::spawn(|| {
                 let rt = tokio::runtime::Runtime::new().unwrap();
                 rt.block_on(async {
-                    StdIoServers::new(all_para.mcp_servers).await
+                    StdIoServers::new(all_para.mcp_stdio_servers).await
                 })
             });
             handle.join().unwrap()
         }?;
         */
-        let mcp_servers = StdIoServers::new(all_para.mcp_servers).await?;
+        let mcp_stdio_servers = StdIoServers::new(all_para.mcp_stdio_servers).await?;
+        let mcp_http_servers = HttpServers::new(all_para.mcp_http_servers).await?;
         Ok(
             (
                 Api {
@@ -914,7 +922,8 @@ impl Api {
                     show_english:      all_para.show_english,                       // true展示英文界面，false展示中文界面
                     prompt,                                                         // key: 序号，value: (prompt名称, prompt内容)
                     external_tools:    ExternalTools::new(all_para.external_tools), // external tools
-                    mcp_servers,                                                    // mcp servers, currently only support stdio, not http
+                    mcp_stdio_servers,                                              // mcp stdio servers
+                    mcp_http_servers,                                               // mcp http servers
                 },
             )
         )
