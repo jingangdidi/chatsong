@@ -605,7 +605,7 @@ impl PageInfo {
                 microphone: ["Activate the voice mode, and you can input questions through the microphone".to_string(), "Disable the voice mode, you can only input questions through the keyboard".to_string(), "Ac".to_string()], // 左下角语音模式按钮开启和关闭2个状态的title，以及开启的前2个字符
                 safe:       ["The key tool for calling requires user approval".to_string(), "No approval is required for calling all tools".to_string(), "The".to_string()],
                 systemone:  ["Disable automatic selection of related tools".to_string(), "Enable automatic selection of relevant tools".to_string(), "Disable".to_string()],
-                ds_web:     ["Disable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Enable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Disable".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
+                ds_web:     ["Enable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Disable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Enable".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
                 wait:       ["Waiting for answer".to_string(), "Waiting for search".to_string(), "Sending query".to_string(), "Waiting for system one to select tools".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
             }
         } else {
