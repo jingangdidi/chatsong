@@ -830,6 +830,30 @@ pub fn insert_message(uuid: &str, message: ChatMessage, msg_token: Option<(u32, 
     info.messages.push(chat_data);
 }
 
+/// 隐藏指定 uuid 的所有调用工具信息，返回本次真正被隐藏的 id 列表（"h"+索引）
+pub fn hide_all_tool_msgs(uuid: &str) -> Vec<String> {
+    let mut data = DATA.lock().unwrap();
+    let mut ids = Vec::new();
+    if let Some(info) = data.get_mut(uuid) {
+        let targets: Vec<usize> = info.messages.iter().enumerate()
+            .filter(|(_, m)| !m.data.is_hide())
+            .filter(|(_, m)| if let DataType::CallTool(_) = &m.data { true } else { false })
+            .map(|(i, _)| i)
+            .collect();
+
+        for i in targets {
+            if info.messages[i].data.to_hide(false) {
+                info.msg_len -= 1;
+                ids.push(i.to_string());
+            }
+        }
+        if !ids.is_empty() {
+            info.update_qa_msg_idx(); // 一次性重算 idx_m/idx_qa
+        }
+    }
+    ids
+}
+
 /// 复制对话，返回是否复制成功
 pub fn copy_new_chat(uuid: &str, new_uuid: String) -> bool {
     let mut data = DATA.lock().unwrap();

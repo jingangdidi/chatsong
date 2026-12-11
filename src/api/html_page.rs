@@ -58,6 +58,7 @@ const ICON_SYSTEMONE1: &str = include_str!("../../assets/image/decide-svgrepo-on
 const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.txt");
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
 const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
+const ICON_HIDE_ALL_TOOL: &str = include_str!("../../assets/image/hide-svgrepo-com.txt"); // 隐藏所有调用工具的信息
 
 /// 将marked.min.js下载下来，不需要每次联网加载
 const MARKED_MIN_JS: &str = include_str!("../../assets/js/marked.min.js");
@@ -402,40 +403,41 @@ struct LeftInfo {
 
 /// 页面语言，中文或英文
 struct PageInfo {
-    prompt:       LeftInfo,    // 指定prompt开启新对话
-    name:         LeftInfo,    // 可选填的新对话名称
-    tool:         LeftInfo,    // call tools
-    plan_mode:    LeftInfo,    // plan mode
-    skills:       LeftInfo,    // skills
-    model:        LeftInfo,    // 选择要用的模型
-    message:      LeftInfo,    // 上下文消息数
-    web:          LeftInfo,    // 网络搜索
-    prompt_name:  LeftInfo,    // 当前prompt名称
-    uuid_current: LeftInfo,    // 当前uuid
-    input:        LeftInfo,    // 输入的总token数
-    output:       LeftInfo,    // 输出的总token数
-    context_len:  LeftInfo,    // context tokens
-    cot:          LeftInfo,    // 思考的深度
-    uuid_input:   LeftInfo,    // 要跳转的uuid
-    uuid_drop:    LeftInfo,    // 下拉相关uuid
-    temp:         LeftInfo,    // 温度
-    top_p:        LeftInfo,    // top-p
-    stream:       LeftInfo,    // 流式输出
-    voice:        LeftInfo,    // 声音
-    copy:         String,      // 点击头像复制
-    copy_chat:    String,      // 左下角点击复制对话
-    delete:       [String; 2], // 删除问题和回答
-    hide:         [String; 2], // 隐藏/恢复问题和回答
-    m_qa_token:   [String; 4], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
-    upload:       String,      // 上传文件的title
-    textarea:     String,      // 输入框内的提示信息
-    button:       [String; 8], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆当前结果、开启朗读模式这8个按钮的title
-    incognito:    [String; 3], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
-    microphone:   [String; 3], // 左下角语音按钮开启和关闭2个状态的title，以及开启的前2个字符
-    safe:         [String; 3], // 左下角调用工具的权限开关，默认头盔，调用关键工具需要用户允许，切换为骷髅表示调用任何工具不需要询问
-    systemone:    [String; 3], // 左下角通过 system one 自动选择工具的开关
-    ds_web:       [String; 3], // 左下角启用 DeepSeek 后端联网能力的开关
-    wait:         [String; 4], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
+    prompt:        LeftInfo,    // 指定prompt开启新对话
+    name:          LeftInfo,    // 可选填的新对话名称
+    tool:          LeftInfo,    // call tools
+    plan_mode:     LeftInfo,    // plan mode
+    skills:        LeftInfo,    // skills
+    model:         LeftInfo,    // 选择要用的模型
+    message:       LeftInfo,    // 上下文消息数
+    web:           LeftInfo,    // 网络搜索
+    prompt_name:   LeftInfo,    // 当前prompt名称
+    uuid_current:  LeftInfo,    // 当前uuid
+    input:         LeftInfo,    // 输入的总token数
+    output:        LeftInfo,    // 输出的总token数
+    context_len:   LeftInfo,    // context tokens
+    cot:           LeftInfo,    // 思考的深度
+    uuid_input:    LeftInfo,    // 要跳转的uuid
+    uuid_drop:     LeftInfo,    // 下拉相关uuid
+    temp:          LeftInfo,    // 温度
+    top_p:         LeftInfo,    // top-p
+    stream:        LeftInfo,    // 流式输出
+    voice:         LeftInfo,    // 声音
+    copy:          String,      // 点击头像复制
+    copy_chat:     String,      // 左下角点击复制对话
+    hide_all_tool: String,      // 隐藏所有调用工具的信息
+    delete:        [String; 2], // 删除问题和回答
+    hide:          [String; 2], // 隐藏/恢复问题和回答
+    m_qa_token:    [String; 4], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
+    upload:        String,      // 上传文件的title
+    textarea:      String,      // 输入框内的提示信息
+    button:        [String; 8], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆当前结果、开启朗读模式这8个按钮的title
+    incognito:     [String; 3], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
+    microphone:    [String; 3], // 左下角语音按钮开启和关闭2个状态的title，以及开启的前2个字符
+    safe:          [String; 3], // 左下角调用工具的权限开关，默认头盔，调用关键工具需要用户允许，切换为骷髅表示调用任何工具不需要询问
+    systemone:     [String; 3], // 左下角通过 system one 自动选择工具的开关
+    ds_web:        [String; 3], // 左下角启用 DeepSeek 后端联网能力的开关
+    wait:          [String; 4], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
 }
 
 impl PageInfo {
@@ -596,20 +598,21 @@ impl PageInfo {
                     option:      Some(vec![("Alloy".to_string(), None), ("Echo".to_string(), None), ("Fable".to_string(), None), ("Onyx".to_string(), None), ("Nova".to_string(), None), ("Shimmer".to_string(), None)]),
                     placeholder: None,
                 },
-                copy:       "click to copy".to_string(), // 点击头像复制
-                copy_chat:  "copy current chat".to_string(), // 复制对话
-                delete:     ["delete this question".to_string(), "delete this answer".to_string()], // 删除问题和回答
-                hide:       ["hide/restore this question".to_string(), "hide/restore this answer".to_string()], // 隐藏/恢复问题和回答
-                m_qa_token: ["message ".to_string(), ", Q&A pair ".to_string(), ", ".to_string(), " tokens".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
-                upload:     "upload files".to_string(), // 上传文件的title
-                textarea:   "Input your query (Press Shift+Enter for line breaks)".to_string(), // 输入框内的提示信息
-                button:     ["switch parameter bar settings".to_string(), "save current chat log".to_string(), "usage".to_string(), "Summarize and compress message records within the specified range of context messages for the current conversation".to_string(), "Insert new instruction during tool calling".to_string(), "Goal mode".to_string(), "Add the current conversation or the unsent content in the input box to memory".to_string(), "Play response text".to_string()], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆当前结果、开启朗读模式这8个按钮的title
-                incognito:  ["Activate incognito mode, where the current conversation will not be locally preserved upon program termination and shall be irrevocably discarded, refreshing or reopening the current page will also erase the conversation history".to_string(), "Disable the incognito mode, and your current conversation will be preserved locally upon exiting the application, allowing you to resume seamlessly during your next session".to_string(), "Ac".to_string()], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
-                microphone: ["Activate the voice mode, and you can input questions through the microphone".to_string(), "Disable the voice mode, you can only input questions through the keyboard".to_string(), "Ac".to_string()], // 左下角语音模式按钮开启和关闭2个状态的title，以及开启的前2个字符
-                safe:       ["The key tool for calling requires user approval".to_string(), "No approval is required for calling all tools".to_string(), "The".to_string()],
-                systemone:  ["Disable automatic selection of related tools".to_string(), "Enable automatic selection of relevant tools".to_string(), "Disable".to_string()],
-                ds_web:     ["Enable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Disable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Enable".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
-                wait:       ["Waiting for answer".to_string(), "Waiting for search".to_string(), "Sending query".to_string(), "Waiting for system one to select tools".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
+                copy:          "click to copy".to_string(), // 点击头像复制
+                copy_chat:     "copy current chat".to_string(), // 复制对话
+                hide_all_tool: "hide all call tool messages".to_string(), // 隐藏所有调用工具的信息
+                delete:        ["delete this question".to_string(), "delete this answer".to_string()], // 删除问题和回答
+                hide:          ["hide/restore this question".to_string(), "hide/restore this answer".to_string()], // 隐藏/恢复问题和回答
+                m_qa_token:    ["message ".to_string(), ", Q&A pair ".to_string(), ", ".to_string(), " tokens".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
+                upload:        "upload files".to_string(), // 上传文件的title
+                textarea:      "Input your query (Press Shift+Enter for line breaks)".to_string(), // 输入框内的提示信息
+                button:        ["switch parameter bar settings".to_string(), "save current chat log".to_string(), "usage".to_string(), "Summarize and compress message records within the specified range of context messages for the current conversation".to_string(), "Insert new instruction during tool calling".to_string(), "Goal mode".to_string(), "Add the current conversation or the unsent content in the input box to memory".to_string(), "Play response text".to_string()], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆当前结果、开启朗读模式这8个按钮的title
+                incognito:     ["Activate incognito mode, where the current conversation will not be locally preserved upon program termination and shall be irrevocably discarded, refreshing or reopening the current page will also erase the conversation history".to_string(), "Disable the incognito mode, and your current conversation will be preserved locally upon exiting the application, allowing you to resume seamlessly during your next session".to_string(), "Ac".to_string()], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
+                microphone:    ["Activate the voice mode, and you can input questions through the microphone".to_string(), "Disable the voice mode, you can only input questions through the keyboard".to_string(), "Ac".to_string()], // 左下角语音模式按钮开启和关闭2个状态的title，以及开启的前2个字符
+                safe:          ["The key tool for calling requires user approval".to_string(), "No approval is required for calling all tools".to_string(), "The".to_string()],
+                systemone:     ["Disable automatic selection of related tools".to_string(), "Enable automatic selection of relevant tools".to_string(), "Disable".to_string()],
+                ds_web:        ["Enable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Disable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Enable".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
+                wait:          ["Waiting for answer".to_string(), "Waiting for search".to_string(), "Sending query".to_string(), "Waiting for system one to select tools".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
             }
         } else {
             PageInfo {
@@ -767,20 +770,21 @@ impl PageInfo {
                     option:      Some(vec![("Alloy".to_string(), None), ("Echo".to_string(), None), ("Fable".to_string(), None), ("Onyx".to_string(), None), ("Nova".to_string(), None), ("Shimmer".to_string(), None)]),
                     placeholder: None,
                 },
-                copy:       "点击复制".to_string(), // 点击头像复制
-                copy_chat:  "复制当前对话".to_string(), // 复制对话
-                delete:     ["删除该问题".to_string(), "删除该回答".to_string()], // 删除问题和回答
-                hide:       ["隐藏/恢复该问题".to_string(), "隐藏/恢复该回答".to_string()], // 隐藏/恢复问题和回答
-                m_qa_token: ["第".to_string(), "条信息，第".to_string(), "对问答，".to_string(), "个token".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
-                upload:     "上传文件".to_string(), // 上传文件的title
-                textarea:   "输入你的问题 (Shift+Enter换行)".to_string(), // 输入框内的提示信息
-                button:     ["切换参数栏设置".to_string(), "保存当前对话html页面".to_string(), "查看使用说明".to_string(), "对当前对话指定&quot;上下文消息数&quot;范围内的消息记录进行总结压缩".to_string(), "在调用工具期间插入新指令".to_string(), "开启/关闭 Goal 模式".to_string(), "将当前对话或输入框内未发送的内容添加到记忆".to_string(), "播放响应文本".to_string()], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆、开启朗读模式这8个按钮的title
-                incognito:  ["开启无痕模式，关闭程序时，当前对话不会被保存在本地，直接舍弃，刷新或重新打开当前页面也将丢弃对话记录".to_string(), "关闭无痕模式，关闭程序时，当前对话会被保存在本地，下次可以接着提问".to_string(), "开启".to_string()], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
-                microphone: ["开启语音模式，你可以通过麦克风输入问题".to_string(), "关闭语音模式，你只能通过键盘输入问题".to_string(), "开启".to_string()], // 左下角语音模式按钮开启和关闭2个状态的title，以及开启的前2个字符
-                safe:       ["调用关键工具需要用户批准".to_string(), "开放权限，调用所有工具都不需要用户批准".to_string(), "调用".to_string()],
-                systemone:  ["关闭自动选择工具".to_string(), "开启自动选择工具".to_string(), "关闭".to_string()],
-                ds_web:     ["开启 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "关闭 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "开启".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
-                wait:       ["等待回答".to_string(), "等待搜索".to_string(), "发送问题".to_string(), "等待 system one 选择工具".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
+                copy:          "点击复制".to_string(), // 点击头像复制
+                copy_chat:     "复制当前对话".to_string(), // 复制对话
+                hide_all_tool: "隐藏所有调用的工具信息".to_string(), // 隐藏所有调用工具的信息
+                delete:        ["删除该问题".to_string(), "删除该回答".to_string()], // 删除问题和回答
+                hide:          ["隐藏/恢复该问题".to_string(), "隐藏/恢复该回答".to_string()], // 隐藏/恢复问题和回答
+                m_qa_token:    ["第".to_string(), "条信息，第".to_string(), "对问答，".to_string(), "个token".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
+                upload:        "上传文件".to_string(), // 上传文件的title
+                textarea:      "输入你的问题 (Shift+Enter换行)".to_string(), // 输入框内的提示信息
+                button:        ["切换参数栏设置".to_string(), "保存当前对话html页面".to_string(), "查看使用说明".to_string(), "对当前对话指定&quot;上下文消息数&quot;范围内的消息记录进行总结压缩".to_string(), "在调用工具期间插入新指令".to_string(), "开启/关闭 Goal 模式".to_string(), "将当前对话或输入框内未发送的内容添加到记忆".to_string(), "播放响应文本".to_string()], // 左下角设置、下载、使用说明、压缩总结、插入新指令、开启goal模式、记忆、开启朗读模式这8个按钮的title
+                incognito:     ["开启无痕模式，关闭程序时，当前对话不会被保存在本地，直接舍弃，刷新或重新打开当前页面也将丢弃对话记录".to_string(), "关闭无痕模式，关闭程序时，当前对话会被保存在本地，下次可以接着提问".to_string(), "开启".to_string()], // 左下角无痕模式按钮开启和关闭2个状态的title，以及开启的前2个字符
+                microphone:    ["开启语音模式，你可以通过麦克风输入问题".to_string(), "关闭语音模式，你只能通过键盘输入问题".to_string(), "开启".to_string()], // 左下角语音模式按钮开启和关闭2个状态的title，以及开启的前2个字符
+                safe:          ["调用关键工具需要用户批准".to_string(), "开放权限，调用所有工具都不需要用户批准".to_string(), "调用".to_string()],
+                systemone:     ["关闭自动选择工具".to_string(), "开启自动选择工具".to_string(), "关闭".to_string()],
+                ds_web:        ["开启 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "关闭 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "开启".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
+                wait:          ["等待回答".to_string(), "等待搜索".to_string(), "发送问题".to_string(), "等待 system one 选择工具".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
             }
         }
     }
@@ -1240,7 +1244,10 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         </div>
         <div id='left-copy-chat' class='left-bottom' title='{}'>
             <img src='{}' id='copy-chat' aria-hidden='true' />
-        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT);
+        </div>
+        <div id='left-hide-all-tool' class='left-bottom' title='{}'>
+            <img src='{}' id='hide-all-tool' aria-hidden='true' />
+        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL);
     result += r###"
         <!-- <div>&copy; 2025 Copyright srx</div> -->
         <a href='https://github.com/jingangdidi'>https://github.com/jingangdidi</a>
@@ -2278,6 +2285,36 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         ds_web_toggle();
     }})
     ", page_data.ds_web[2], ICON_DS_WEB1, page_data.ds_web[1], ICON_DS_WEB0, page_data.ds_web[0], PARAS.addr_str, PARAS.port, v);
+    // 一键隐藏：向后端要 id 列表，前端批量隐藏
+    result += &format!("document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
+        if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
+        const response = await fetch('http://{}:{}{}/hide-all-tool');
+        if (!response.ok) {{
+            console.error('hide all call tool messages error');
+            return;
+        }}
+        const ids = await response.json(); // 例如 ['h3','h7']
+        if (ids.length === 0) return;
+        ids.forEach(s => {{
+            let num;
+            try {{ num = BigInt(s); }} catch {{ return; }}
+            if (num >= 18446744073709551612n) return;
+            const chatTxt = document.getElementById('m' + s); // 直接用字符串
+            if (chatTxt) chatTxt.classList.add('is-dimmed');
+        }});
+        // 与单条隐藏一致，最后更新 last_is_answer
+        let last_is_answer_new = false;
+        const allDivMsg = document.querySelectorAll('div.chat-txt');
+        for (let i = allDivMsg.length - 1; i >= 0; i--) {{
+            const id_num = BigInt(allDivMsg[i].id.substring(1));
+            if (id_num < 18446744073709551612n) {{
+                last_is_answer_new = allDivMsg[i].classList.contains('left');
+                break;
+            }}
+        }}
+        last_is_answer = last_is_answer_new;
+    }});
+    ", PARAS.addr_str, PARAS.port, v);
     result += r###"
     // 监听点击停止对话按钮
     document.getElementById('submit_span').addEventListener('click', function(event) {
