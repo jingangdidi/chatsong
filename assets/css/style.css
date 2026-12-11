@@ -225,6 +225,18 @@
         transition: transform 0.3s;
     }
 
+    /* 左下复制对话 */
+    #left-copy-chat {
+        left: 655px;
+        transition: transform 0.3s ease-in-out; /* 平滑过渡 */
+    }
+
+    #left-copy-chat:hover {
+        transform: scale(1.2); /* 放大 */
+        transform-origin: 50% 50%; /* 以中心为原点 */
+        transition: transform 0.3s;
+    }
+
     #right-part {
         position: absolute;
         right: 0px;

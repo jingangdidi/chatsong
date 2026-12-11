@@ -31,7 +31,7 @@ use crate::{
 pub const VOICE: &str = include_str!("../../assets/image/voice-one-svgrepo-com.txt");
 
 /// 信息类型
-#[derive(Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub enum DataType {
     Raw(String),                         // 要进行网络搜索、解析url、解析上传的html、从上传的pdf提取内容、从上传的zip文件提取内容时，存储输入要搜索的问题、url、html文件名、pdf文件名、zip文件名。展示chat记录时展示这个内容，而不是搜索、解析、提取的内容
     Image(String),                       // 图片base64字符串，该图片存储在服务端当前uuid路径下。上传的图片或生成的图片
@@ -148,7 +148,7 @@ impl DataType {
 }
 
 /// 问答记录
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ChatData {
     id:         usize,       // 该信息的id，这个id是包含隐藏信息的序号，为了避免遍历获取到的不含隐藏信息的多个信息时，直接使用索引序号出现id不对应问题
     message:    ChatMessage, // 问答记录，如果舍弃之前记录，则初始化时不读取之前的记录，否则先读取之前的记录
@@ -224,7 +224,7 @@ impl ChatData {
 }
 
 /// 记录用户信息
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Info {
     #[serde(default)]
     pub uuid:          String,               // 每个用户一个uuid，如果指定了之前的uuid，则不重新生成，实现对话隔离，https://github.com/uuid-rs/uuid
@@ -828,6 +828,21 @@ pub fn insert_message(uuid: &str, message: ChatMessage, msg_token: Option<(u32, 
     }
     // 插入message
     info.messages.push(chat_data);
+}
+
+/// 复制对话，返回是否复制成功
+pub fn copy_new_chat(uuid: &str, new_uuid: String) -> bool {
+    let mut data = DATA.lock().unwrap();
+    if let Some(info) = data.get(uuid) {
+        let mut new_info = info.clone();
+        new_info.uuid = new_uuid.clone();
+        new_info.chat_name += &format!("-copy-{}", uuid.split('-').next().unwrap());
+        new_info.file = format!("{}/{}.log", new_uuid, Local::now().format("%Y-%m-%d_%H-%M-%S").to_string()); // 存储chat记录的文件，格式：uuid/时间戳.log，例如：`2024-04-04_12-49-50.log`
+        data.insert(new_uuid, new_info);
+        true
+    } else {
+        false
+    }
 }
 
 /// 获取当前上下文窗口的起始和终止索引

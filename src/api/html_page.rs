@@ -57,6 +57,7 @@ const ICON_SYSTEMONE0: &str = include_str!("../../assets/image/decide-svgrepo-of
 const ICON_SYSTEMONE1: &str = include_str!("../../assets/image/decide-svgrepo-on.txt");
 const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.txt");
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
+const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
 
 /// 将marked.min.js下载下来，不需要每次联网加载
 const MARKED_MIN_JS: &str = include_str!("../../assets/js/marked.min.js");
@@ -422,6 +423,7 @@ struct PageInfo {
     stream:       LeftInfo,    // 流式输出
     voice:        LeftInfo,    // 声音
     copy:         String,      // 点击头像复制
+    copy_chat:    String,      // 左下角点击复制对话
     delete:       [String; 2], // 删除问题和回答
     hide:         [String; 2], // 隐藏/恢复问题和回答
     m_qa_token:   [String; 4], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -595,6 +597,7 @@ impl PageInfo {
                     placeholder: None,
                 },
                 copy:       "click to copy".to_string(), // 点击头像复制
+                copy_chat:  "copy current chat".to_string(), // 复制对话
                 delete:     ["delete this question".to_string(), "delete this answer".to_string()], // 删除问题和回答
                 hide:       ["hide/restore this question".to_string(), "hide/restore this answer".to_string()], // 隐藏/恢复问题和回答
                 m_qa_token: ["message ".to_string(), ", Q&A pair ".to_string(), ", ".to_string(), " tokens".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -765,6 +768,7 @@ impl PageInfo {
                     placeholder: None,
                 },
                 copy:       "点击复制".to_string(), // 点击头像复制
+                copy_chat:  "复制当前对话".to_string(), // 复制对话
                 delete:     ["删除该问题".to_string(), "删除该回答".to_string()], // 删除问题和回答
                 hide:       ["隐藏/恢复该问题".to_string(), "隐藏/恢复该回答".to_string()], // 隐藏/恢复问题和回答
                 m_qa_token: ["第".to_string(), "条信息，第".to_string(), "对问答，".to_string(), "个token".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -1233,7 +1237,10 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         </div>
         <div id='left-ds-web' class='left-bottom' title='{}'>
             <img src='{}' id='ds-web' aria-hidden='true' />
-        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0);
+        </div>
+        <div id='left-copy-chat' class='left-bottom' title='{}'>
+            <img src='{}' id='copy-chat' aria-hidden='true' />
+        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT);
     result += r###"
         <!-- <div>&copy; 2025 Copyright srx</div> -->
         <a href='https://github.com/jingangdidi'>https://github.com/jingangdidi</a>
@@ -2074,6 +2081,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     var for_markdown = ''; // 累加原始信息，用于markdown显示
     var del_id = ''; // 要删除的信息的id
     var compress = 'false'; // summary/compress current chat history
+    var copy_chat = 'false'; // copy current chat
     var submit_send_stop;
     var goal_mode = false;
     var speaker_mode = false;
@@ -3221,7 +3229,8 @@ print(b)
     result += r###"
         document.getElementById('input_query').disabled = true; // 完成回复之前禁止继续提问
         // 将参数加到问题后面
-        let req2 = q+"&model="+para_model+"&chatname="+para_chat_name+"&uuid="+para_uuid+"&stream="+para_stm+"&web="+para_web+"&num="+para_num+"&prompt="+para_prompt+"&voice="+para_voice+"&effort="+para_effort+"&temp="+para_temperature+"&topp="+para_top_p+"&tools="+para_tool+"&compress="+compress+"&plan="+para_plan+"&skills="+para_skill+"&microphone="+start_microphone;
+        let req2 = q+"&model="+para_model+"&chatname="+para_chat_name+"&uuid="+para_uuid+"&stream="+para_stm+"&web="+para_web+"&num="+para_num+"&prompt="+para_prompt+"&voice="+para_voice+"&effort="+para_effort+"&temp="+para_temperature+"&topp="+para_top_p+"&tools="+para_tool+"&copychat="+copy_chat+"&compress="+compress+"&plan="+para_plan+"&skills="+para_skill+"&microphone="+start_microphone;
+        copy_chat = 'false';
         compress = 'false';
         return [req, req2];
     }
@@ -3486,6 +3495,20 @@ print(b)
                 isStopped = true;
                 controller = null;
             }
+        }
+    });
+    // click left bottom copy current chat
+    document.getElementById("left-copy-chat").addEventListener("click", async(e) => {
+        if (isStopped) { // 发送问题
+            del_id = '';
+            copy_chat = 'true';
+            await send_query_receive_answer(false);
+        } else { // 停止接收回答
+            //if (reader) reader.cancel();
+            controller.abort();
+            restore_input();
+            isStopped = true;
+            controller = null;
         }
     });
     // click left bottom summary/compress button

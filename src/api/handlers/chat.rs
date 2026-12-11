@@ -64,6 +64,7 @@ use crate::{
         get_chat_name,
         get_context_token,
         get_context_start_end,
+        copy_new_chat,
     },
     graph::{
         add_edge, // 将旧uuid与新uuid建立直接或间接关系
@@ -308,7 +309,7 @@ fn format_sse_message<T: Serialize>(uuid: &str, event_name: &str, data: &T) -> R
 /// 解析得到：{"cx": "912b8adxxxx8e41a9", "q": "how to use cubecl", "num": "10", "key": "AIzaSyAOi2Dxxxxrv0cZKcl0RX8WLs70-vQwiBM"}
 /// stream格式：https://www.ruanyifeng.com/blog/2017/05/server-sent_events.html
 pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>, jar: CookieJar, body: String) -> Result<(CookieJar, impl IntoResponse), MyError> {
-    let client_para = ClientPara::new(&params, jar)?;
+    let mut client_para = ClientPara::new(&params, jar)?;
     // 检查是否服务端所在电脑发起的请求
     let ip = addr.ip();
     let is_local = is_local_request(&ip);
@@ -327,7 +328,50 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
             // 由于回答前没有调用insert_message，因此上下文参数不会更新，这里先更新上下文，避免提问之后回答之前又修改了参数
             update_qa_msg_num(&client_para.uuid, client_para.qa_msg_p);
             // 开始回答
-            if client_para.compression {
+            if client_para.copy_chat {
+                let mut tmp_uuid = client_para.uuid.clone();
+                let new_uuid = Uuid::new_v4().to_string();
+                if copy_new_chat(&tmp_uuid, new_uuid.clone()) {
+                    add_edge(&tmp_uuid, &new_uuid, true);
+                    event!(Level::INFO, "copy chat: {} --> {}", tmp_uuid, new_uuid);
+                    tmp_uuid = new_uuid;
+                    client_para.cookie_jar = client_para.cookie_jar.add(create_cookie(tmp_uuid.clone()));
+                } else {
+                    event!(Level::WARN, "{} copy chat failed", tmp_uuid);
+                };
+                let tmp_stream = async_stream::stream! {
+                    // 传输指定uuid的chat记录
+                    // Vec<(是否是提问, 问题或答案字符串, 作为html中tag的id的序号, 时间)>
+                    for log in get_log_for_display(&tmp_uuid, false).3 {
+                        if log.is_query {
+                            //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: rightsrx{}timesrx{}\n\n", log.3, log.1).as_bytes().to_vec()); // 这里要声明类型，否则报错
+                            let tmp: Result<Vec<u8>, MyError> = Ok(MainData::prepare_sse(&tmp_uuid, log.id, log.content, false, log.is_img, log.is_voice, true, log.is_web, Some(log.time), Some(log.token), None, false)?);
+                            yield tmp;
+                        } else {
+                            //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: leftsrx{}timesrx{}\n\n", log.3, log.1).as_bytes().to_vec()); // 这里要声明类型，否则报错
+                            let tmp: Result<Vec<u8>, MyError> = Ok(MainData::prepare_sse(&tmp_uuid, log.id, log.content, true, log.is_img, log.is_voice, true, log.is_web, Some(log.time), Some(log.token), None, false)?);
+                            yield tmp;
+                        }
+                    }
+                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                    let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
+                    yield tmp;
+                    let tmp: Result<Vec<u8>, MyError> = Ok(b"event: close\ndata: {\"key\": \"close\"}\n\n".to_vec()); // 最后以`event: close\ndata: {"key": "close"}\n\n`结束stream，data需要是json格式，否则js的`JSON.parse`解析时报错
+                    yield tmp;
+                };
+                // Convert the stream into a response
+                match Response::builder()
+                    //.header("Content-Type", "text/plain")
+                    .header("Content-Type", "text/event-stream")
+                    .header("Cache-Control", "no-cache")
+                    .header("Connection", "keep-alive")
+                    .header("Access-Control-Allow-Origin", "*")
+                    .body(Body::from_stream(tmp_stream))
+                {
+                    Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                    Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
+                }
+            } else if client_para.compression {
                 // 使用api key初始化
                 let mut client = Client::new(client_para.api_key.clone());
                 client.set_base_url(&client_para.endpoint); // 从0.7.0开始舍弃了new_with_base
@@ -1115,6 +1159,7 @@ struct ClientPara {
     selected_skills: Option<SelectedSkills>, // selected skills
     plan_mode:       bool, // use plan mode
     compression:     bool, // summarize chat history
+    copy_chat:       bool, // copy chat
     microphone:      bool, // start audio mode
 }
 
@@ -1143,13 +1188,12 @@ impl ClientPara {
         };
         // summarize chat history
         let compression = match params.get("compress") {
-            Some(c) => {
-                if c == "true" {
-                    true
-                } else {
-                    false
-                }
-            },
+            Some(c) => c == "true",
+            None => false,
+        };
+        // copy chat
+        let copy_chat = match params.get("copychat") {
+            Some(c) => c == "true",
             None => false,
         };
         // 提问时最多提交几对问答，或几个消息，以及是否包含prompt
@@ -1438,6 +1482,7 @@ impl ClientPara {
             selected_skills, // Option<SelectedSkills>
             plan_mode,       // use plan mode
             compression,     // summarize chat history
+            copy_chat,       // copy chat
             microphone,      // start audio mode
         })
     }
