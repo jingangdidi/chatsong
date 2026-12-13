@@ -59,6 +59,8 @@ const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.tx
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
 const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
 const ICON_HIDE_ALL_TOOL: &str = include_str!("../../assets/image/hide-svgrepo-com.txt"); // 隐藏所有调用工具的信息
+const ICON_AUTO_HIDE0: &str = include_str!("../../assets/image/cut-svgrepo-com-0.txt");
+const ICON_AUTO_HIDE1: &str = include_str!("../../assets/image/cut-svgrepo-com-1.txt"); // 启用自动隐藏无关消息
 
 /// 将marked.min.js下载下来，不需要每次联网加载
 const MARKED_MIN_JS: &str = include_str!("../../assets/js/marked.min.js");
@@ -437,6 +439,7 @@ struct PageInfo {
     safe:          [String; 3], // 左下角调用工具的权限开关，默认头盔，调用关键工具需要用户允许，切换为骷髅表示调用任何工具不需要询问
     systemone:     [String; 3], // 左下角通过 system one 自动选择工具的开关
     ds_web:        [String; 3], // 左下角启用 DeepSeek 后端联网能力的开关
+    auto_hide:     [String; 3], // 左下角启用自动隐藏无关消息的开关
     wait:          [String; 4], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
 }
 
@@ -612,6 +615,7 @@ impl PageInfo {
                 safe:          ["The key tool for calling requires user approval".to_string(), "No approval is required for calling all tools".to_string(), "The".to_string()],
                 systemone:     ["Disable automatic selection of related tools".to_string(), "Enable automatic selection of relevant tools".to_string(), "Disable".to_string()],
                 ds_web:        ["Enable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Disable deepseek deepseek_web_search and deepseek_read_url, only valid for Deepseek models".to_string(), "Enable".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
+                auto_hide:     ["Enable auto hide unrelated messages".to_string(), "Disable auto hide unrelated messages".to_string(), "Enable".to_string()], // 左下角启用自动隐藏无关消息的开关
                 wait:          ["Waiting for answer".to_string(), "Waiting for search".to_string(), "Sending query".to_string(), "Waiting for system one to select tools".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
             }
         } else {
@@ -784,6 +788,7 @@ impl PageInfo {
                 safe:          ["调用关键工具需要用户批准".to_string(), "开放权限，调用所有工具都不需要用户批准".to_string(), "调用".to_string()],
                 systemone:     ["关闭自动选择工具".to_string(), "开启自动选择工具".to_string(), "关闭".to_string()],
                 ds_web:        ["开启 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "关闭 deepseek 的 deepseek_web_search 和 deepseek_read_url，仅对 deepseek 模型有效".to_string(), "开启".to_string()], // 左下角启用 DeepSeek 后端联网能力的开关
+                auto_hide:     ["开启自动隐藏无关消息".to_string(), "关闭自动隐藏无关消息".to_string(), "开启".to_string()], // 左下角启用自动隐藏无关消息的开关
                 wait:          ["等待回答".to_string(), "等待搜索".to_string(), "发送问题".to_string(), "等待 system one 选择工具".to_string()], // 发送问题后等待时，输入框内显示的内容：等待回答、等待搜索、发送问题、等待system one选择工具
             }
         }
@@ -1247,7 +1252,10 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         </div>
         <div id='left-hide-all-tool' class='left-bottom' title='{}'>
             <img src='{}' id='hide-all-tool' aria-hidden='true' />
-        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL);
+        </div>
+        <div id='left-auto-hide' class='left-bottom' title='{}'>
+            <img src='{}' id='auto-hide' aria-hidden='true' />
+        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL, page_data.auto_hide[0], ICON_AUTO_HIDE0);
     result += r###"
         <!-- <div>&copy; 2025 Copyright srx</div> -->
         <a href='https://github.com/jingangdidi'>https://github.com/jingangdidi</a>
@@ -2285,34 +2293,77 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         ds_web_toggle();
     }})
     ", page_data.ds_web[2], ICON_DS_WEB1, page_data.ds_web[1], ICON_DS_WEB0, page_data.ds_web[0], PARAS.addr_str, PARAS.port, v);
+    result += &format!("
+    // 切换启用自动隐藏无关消息
+    function auto_hide_toggle() {{
+        const autoHideDiv = document.getElementById('left-auto-hide');
+        const autoHideImg = document.getElementById('auto-hide');
+        const current_auto_hide = autoHideDiv.title.substring(0, 2) === '{}';
+        if (current_auto_hide) {{
+            autoHideImg.src = '{}';
+            autoHideDiv.title = '{}';
+        }} else {{
+            autoHideImg.src = '{}';
+            autoHideDiv.title = '{}';
+        }}
+        fetch('http://{}:{}{}/auto-hide?autohide='+current_auto_hide).catch(error => {{
+            console.error('Failed toggle auto hide:', error);
+        }});
+    }}
+    // 监听点击切换自动隐藏无关消息
+    document.getElementById('left-auto-hide').addEventListener('click', function(event) {{
+        auto_hide_toggle();
+    }})
+    ", page_data.auto_hide[2], ICON_AUTO_HIDE1, page_data.auto_hide[1], ICON_AUTO_HIDE0, page_data.auto_hide[0], PARAS.addr_str, PARAS.port, v);
     // 一键隐藏：向后端要 id 列表，前端批量隐藏
-    result += &format!("document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
+    result += &format!("        // 恢复（取消隐藏）所有已隐藏的聊天消息
+        function restoreAllHiddenMessages() {{
+            const hiddenEls = document.querySelectorAll('div.chat-txt.is-dimmed');
+            hiddenEls.forEach(el => el.classList.remove('is-dimmed'));
+            return hiddenEls.length;
+        }}
+
+        // 重新计算并更新 last_is_answer：取最后一条有效回答消息是否为 left
+        function updateLastIsAnswer() {{
+            let last_is_answer_new = false;
+            const allDivMsg = document.querySelectorAll('div.chat-txt');
+            for (let i = allDivMsg.length - 1; i >= 0; i--) {{
+                const id_num = BigInt(allDivMsg[i].id.substring(1));
+                if (id_num < 18446744073709551612n) {{
+                    last_is_answer_new = allDivMsg[i].classList.contains('left');
+                    break;
+                }}
+            }}
+            last_is_answer = last_is_answer_new;
+        }}
+
+        // 根据消息 id 列表批量隐藏聊天块（加 is-dimmed），并同步更新外部的 last_is_answer（与单条隐藏逻辑保持一致）
+        function hideChatMessagesByIds(ids) {{
+            if (!ids || ids.length === 0) return 0;
+            let hiddenCount = 0;
+            ids.forEach(s => {{
+                let num;
+                try {{ num = BigInt(s); }} catch {{ return; }}
+                if (num >= 18446744073709551612n) return;
+                const chatTxt = document.getElementById('m' + s);
+                if (chatTxt) {{
+                    chatTxt.classList.add('is-dimmed');
+                    hiddenCount++;
+                }}
+            }});
+            updateLastIsAnswer();
+            return hiddenCount;
+        }}
+
+        document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
         if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
         const response = await fetch('http://{}:{}{}/hide-all-tool');
         if (!response.ok) {{
             console.error('hide all call tool messages error');
             return;
         }}
-        const ids = await response.json(); // 例如 ['h3','h7']
-        if (ids.length === 0) return;
-        ids.forEach(s => {{
-            let num;
-            try {{ num = BigInt(s); }} catch {{ return; }}
-            if (num >= 18446744073709551612n) return;
-            const chatTxt = document.getElementById('m' + s); // 直接用字符串
-            if (chatTxt) chatTxt.classList.add('is-dimmed');
-        }});
-        // 与单条隐藏一致，最后更新 last_is_answer
-        let last_is_answer_new = false;
-        const allDivMsg = document.querySelectorAll('div.chat-txt');
-        for (let i = allDivMsg.length - 1; i >= 0; i--) {{
-            const id_num = BigInt(allDivMsg[i].id.substring(1));
-            if (id_num < 18446744073709551612n) {{
-                last_is_answer_new = allDivMsg[i].classList.contains('left');
-                break;
-            }}
-        }}
-        last_is_answer = last_is_answer_new;
+        const ids = await response.json(); // 例如 ['3','7']
+        hideChatMessagesByIds(ids);
     }});
     ", PARAS.addr_str, PARAS.port, v);
     result += r###"
@@ -3387,6 +3438,11 @@ print(b)
                         document.getElementById("show-out-token").value = jsonData.out_token;
                         document.getElementById("show-context-token").value = jsonData.context_token;
                         related_uuid(jsonData.related_uuid);
+                        // 隐藏不相关消息
+                        if (jsonData.hide_ids) {
+                            restoreAllHiddenMessages(); // 先恢复全部旧隐藏
+                            hideChatMessagesByIds(jsonData.hide_ids);
+                        }
                         // 将窗口范围内的消息的头像border高亮
                         clearAvatarHighlight();
                         highlightMessageAvatars(jsonData.context_start, jsonData.context_end);

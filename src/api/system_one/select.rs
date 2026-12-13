@@ -88,7 +88,7 @@ struct DecideResponse {
     answers: HashMap<String, Answer>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Debug, Deserialize, Default)]
 struct Answer {
     #[serde(default)]
     choice: String,
@@ -172,6 +172,7 @@ async fn evaluate(url: &str, question: &str, criteria: &Criteria, items: &[Item]
             let ans = resp.answers.get("relevance");
             let matched = ans.is_some_and(|a| criteria.matches(&a.choice));
             let score = ans.and_then(|a| a.probabilities.get(&a.choice).copied()).unwrap_or(0.0);
+            //println!("{}, {}, {}, {:?}", item.id, matched, score, resp.answers);
             (item.id.clone(), item.name.clone(), matched, score)
         })
         .collect())

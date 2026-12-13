@@ -103,7 +103,9 @@ use crate::{
             running_goal,
         },
         deepseek_web::allow_deepseek_web,
+        auto_hide::allow_auto_hide,
     },
+    system_one::select_msg::hide_unrelevant_msg,
 };
 
 #[cfg(feature = "alarm")]
@@ -214,11 +216,12 @@ pub struct MetaData {
     context_start: usize,                 // 上下文起始
     context_end:   usize,                 // 上下文终止
     close_goal:    bool,                  // 关闭 goal 模式，前端页面 goal 图标切换为关闭
+    hide_ids:      Option<Vec<String>>,   // 前端要隐藏的消息id
 }
 
 impl MetaData {
     /// new method
-    pub fn new(uuid: String, current_token: Option<u32>, is_q: bool, is_local: bool) -> Self {
+    pub fn new(uuid: String, current_token: Option<u32>, is_q: bool, is_local: bool, hide_ids: Option<Vec<String>>) -> Self {
         // 获取与当前uuid相关的所有uuid
         let related_uuid_prompt = get_all_related_uuid(&uuid, is_local); // Vec<(相关的uuid, uuid对应的prompt---对话名称)>，如果创建该对话时没有指定对话名称，则第2项仅为uuid对应的prompt
         // 获取当前uuid的prompt名称
@@ -247,6 +250,7 @@ impl MetaData {
             context_start,                      // 上下文起始
             context_end,                        // 上下文终止
             close_goal,                         // 关闭 goal 模式，前端页面 goal 图标切换为关闭
+            hide_ids,                           // 前端要隐藏的消息id
         }
     }
 
@@ -353,7 +357,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             yield tmp;
                         }
                     }
-                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, None);
                     let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                     yield tmp;
                     let tmp: Result<Vec<u8>, MyError> = Ok(b"event: close\ndata: {\"key\": \"close\"}\n\n".to_vec()); // 最后以`event: close\ndata: {"key": "close"}\n\n`结束stream，data需要是json格式，否则js的`JSON.parse`解析时报错
@@ -411,7 +415,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                         }
                         // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                         //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                        let meta_data = MetaData::new(tmp_uuid.clone(), None, false, is_local);
+                        let meta_data = MetaData::new(tmp_uuid.clone(), None, false, is_local, None);
                         let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                         yield tmp;
                         // 结束stream
@@ -447,7 +451,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                         yield tmp;
                         // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                         //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                        let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                        let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, None);
                         let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                         yield tmp;
                         // 结束stream
@@ -567,7 +571,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     yield tmp;
                     // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                     //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, None);
                     let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                     yield tmp;
                     let tmp: Result<Vec<u8>, MyError> = Ok(b"event: close\ndata: {\"key\": \"close\"}\n\n".to_vec()); // 最后以`event: close\ndata: {"key": "close"}\n\n`结束stream，data需要是json格式，否则js的`JSON.parse`解析时报错
@@ -811,7 +815,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             }
                             // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                             //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                            let meta_data = MetaData::new(tmp_uuid.clone(), None, false, is_local);
+                            let meta_data = MetaData::new(tmp_uuid.clone(), None, false, is_local, None);
                             let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                             yield tmp;
                             // 结束stream
@@ -872,7 +876,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             yield tmp;
                             // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                             //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                            let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                            let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, None);
                             let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                             yield tmp;
                             // 结束stream
@@ -956,6 +960,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     "".to_string(),
                 )
             };
+            let mut hide_ids = None;
             if let Some(m) = message {
                 if !body.is_empty() && append_goal(&client_para.uuid, &body) {
                     // 当前问题插入到messages中
@@ -972,6 +977,12 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             None => None,
                         };
                         insert_message(&client_para.uuid, m, None, Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), false, DataType::Normal, client_para.qa_msg_p, &client_para.model, chat_name, client_para.load_uuid);
+                        // 自动隐藏无关消息
+                        if allow_auto_hide(&client_para.uuid) {
+                            if let Some(url) = PARAS.systemone.as_ref() {
+                                hide_ids = hide_unrelevant_msg(&client_para.uuid, url, &body).await?;
+                            }
+                        }
                     }
                 }
             } else {
@@ -1021,7 +1032,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             yield tmp;
                         }
                     }
-                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local);
+                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, hide_ids);
                     let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                     yield tmp;
                 /*} else if clear_page { // 清空页面之前的chat记录，显示当前问题
@@ -1046,7 +1057,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     }
                     // 显示在页面的信息，包括：当前uuid、当前uuid的问题和答案的总token数、当前uuid的prompt名称、与当前uuid相关的所有uuid
                     //let tmp: Result<Vec<u8>, Error> = Ok(format!("data: showinfo{}srx{}srx{}srx{}srx{}\n\n", tmp_uuid, token[0], token[1], prompt_name, related_uuid_prompt.into_iter().map(|up| up.0+"*"+&up.1).collect::<Vec<_>>().join("#")).as_bytes().to_vec()); // 传递数据以`data: `起始，以`\n\n`终止
-                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), true, is_local);
+                    let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), true, is_local, hide_ids);
                     let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                     yield tmp;
                 }

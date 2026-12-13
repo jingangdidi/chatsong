@@ -38,6 +38,7 @@ use crate::api::handlers::{
     systemone::systemone,
     systemone_toggle::systemone_toggle,
     deepseek_web::deepseek_web,
+    auto_hide::auto_hide,
 };
 
 /// 创建version1的路由
@@ -76,6 +77,7 @@ pub fn configure() -> Router {
         .route("/systemone", post(systemone)) // POST /v1/systemone，system one 决策自动选工具
         .route("/systemone-toggle", get(systemone_toggle)) // GET /v1/systemone-toggle，切换 system one 决策自动选工具
         .route("/deepseek-web", get(deepseek_web)) // GET /v1/deepseek-web，启用 DeepSeek 后端的联网能力
+        .route("/auto-hide", get(auto_hide)) // GET /v1/auto-hide，启用自动隐藏无关消息
         .route("/goal", get(goal)) // GET /v1/goal，goal模式
         .route("/speaker", get(speaker)) // GET /v1/speaker，speaker模式
         .route("/upload", post(upload)) // POST /v1/upload，上传文件
