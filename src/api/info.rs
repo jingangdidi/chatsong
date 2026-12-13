@@ -80,11 +80,11 @@ impl DataType {
     fn to_hide(&mut self, del: bool) -> bool {
         match self {
             DataType::Raw(r)   => {
-                *self = DataType::Hide((0, Some(r.to_owned()), del));
+                *self = DataType::Hide((0, if del { None } else { Some(r.to_owned()) }, del));
                 true
             },
             DataType::Image(i) => {
-                *self = DataType::Hide((1, Some(i.to_owned()), del));
+                *self = DataType::Hide((1, if del { None } else { Some(i.to_owned()) }, del));
                 true
             },
             DataType::Voice    => {
@@ -97,10 +97,10 @@ impl DataType {
             },
             DataType::CallTool(messages) => {
                 match serde_json::to_string(messages) {
-                    Ok(call_tool_str) => *self = DataType::Hide((4, Some(call_tool_str), del)),
+                    Ok(call_tool_str) => *self = DataType::Hide((4, if del { None } else { Some(call_tool_str) }, del)),
                     Err(e) => {
                         event!(Level::ERROR, "hide call tool messages error: {:?}", e);
-                        *self = DataType::Hide((4, Some(format!("{:?}", e)), del));
+                        *self = DataType::Hide((4, if del { None } else { Some(format!("{:?}", e)) }, del));
                     },
                 }
                 true
