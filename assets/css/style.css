@@ -1205,6 +1205,10 @@
         margin: 16px 0 24px;
         color: #666;
         line-height: 1.5;
+        max-height: 60vh; /* 内容超高时不再撑破弹窗 */
+        overflow-y: auto; /* 改为弹窗内滚动，按钮始终可见 */
+        white-space: pre-wrap; /* 保留 cat 输出的换行 */
+        word-break: break-word; /* 超长无空格内容强制折行 */
     }
 
     /* 按钮组 */
