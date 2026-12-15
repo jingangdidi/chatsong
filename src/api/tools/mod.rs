@@ -841,7 +841,24 @@ pub async fn run_tools(
                     if is_first {
                         call_tool_vec.push(raw_message.clone());
                     }
-                    call_tool_vec.push(ChatMessage::Tool{content: ChatMessageContent::Text(result.clone()), tool_call_id: j.2.clone()});
+                    call_tool_vec.push(ChatMessage::Tool{
+                        content: if is_image {
+                            ChatMessageContent::ContentPart(vec![
+                                ChatMessageContentPart::Image(
+                                    ChatMessageImageContentPart {
+                                        r#type: "image_url".to_string(),
+                                        image_url: ImageUrlType {
+                                            url: result.clone(),
+                                            detail: None,
+                                        },
+                                    },
+                                ),
+                            ])
+                        } else {
+                            ChatMessageContent::Text(result.clone())
+                        },
+                        tool_call_id: j.2.clone(),
+                    });
                     let tmp_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string(); // 回答的当前时间，例如：2024-10-21 16:35:47
                     insert_message(&uuid, message, None, tmp_time, false, DataType::CallTool(call_tool_vec), None, model, None, false);
 
