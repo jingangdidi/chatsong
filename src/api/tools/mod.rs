@@ -719,7 +719,9 @@ pub async fn run_tools(
         match answer {
             CallToolResult::CallTool((raw_message, call_tool_result)) => { // (ChatMessage, Vec<(tool name, tool args, call tool id, content)>)
                 is_first = true;
-                for j in call_tool_result {
+                let mut stop_error: Option<MyError> = None;
+                let mut calls = call_tool_result.into_iter(); // 在报错时获取迭代器中剩余的工具
+                while let Some(j) = calls.next() {
                     // call tool
                     let mut name_id: Vec<&str> = j.0.split("__").collect();
                     if name_id.len() < 2 && name_id[0] != "activate_skill" {
@@ -762,7 +764,11 @@ pub async fn run_tools(
                                     try_count += 1;
                                     if is_first {
                                         if try_count >= 3 {
-                                            return Err(e)
+                                            //return Err(e)
+                                            // 当前报错的工具仍然会走原有的消息记录逻辑，只是暂时不退出
+                                            let error_msg = format!("call tool {} error: {}", name_id[0], e);
+                                            stop_error = Some(e);
+                                            (error_msg, "text".to_string(), false)
                                         } else {
                                             event!(Level::WARN, "{} first call tool {} error, try again {}\n{}\nargs: {}", uuid, name_id[0], try_count, e, j.1);
                                             //continue 'outer
@@ -859,8 +865,21 @@ pub async fn run_tools(
                         },
                         tool_call_id: j.2.clone(),
                     });
+                    // 如果当前工具报错需要退出，补齐剩余未执行的工具结果
+                    if stop_error.is_some() {
+                        for remaining in calls.by_ref() {
+                            call_tool_vec.push(ChatMessage::Tool {
+                                content: ChatMessageContent::Text("This tool was not executed because a previous tool failed or was rejected.".to_string()),
+                                tool_call_id: remaining.2,
+                            });
+                        }
+                    }
                     let tmp_time = Local::now().format("%Y-%m-%d %H:%M:%S").to_string(); // 回答的当前时间，例如：2024-10-21 16:35:47
                     insert_message(&uuid, message, None, tmp_time, false, DataType::CallTool(call_tool_vec), None, model, None, false);
+                    // 保存完整的工具调用记录后再退出
+                    if let Some(e) = stop_error.take() {
+                        return Err(e);
+                    }
 
                     // 如果是绘图，则把图片显示在页面
                     if name_id[0] == "image_generation" || name_id[0] == "edit_image" {
