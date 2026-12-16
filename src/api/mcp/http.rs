@@ -321,7 +321,7 @@ impl HttpTransport {
     }
 
     /// call tool
-    async fn call_tool(&self, tool_name: &str, arguments: Value, server_name: &str, protocol_version: &str) -> Result<String, MyError> {
+    async fn call_tool(&self, tool_name: &str, arguments: Value, server_name: &str, protocol_version: &str) -> Result<super::McpOutput, MyError> {
         // send request
         let params = json!({
             "name": tool_name,
@@ -441,11 +441,11 @@ impl HttpServers {
 
 impl MyMcp for HttpServers {
     /// run command
-    async fn run(&self, id: &str, tool_name: &str, args: &str) -> Result<(String, Option<String>), MyError> {
+    async fn run(&self, id: &str, tool_name: &str, args: &str) -> Result<super::McpOutput, MyError> {
         match self.id_map.get(id) {
             Some(server) => {
                 let json_args: Value = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
-                Ok((server.0.call_tool(tool_name, json_args, &server.1.server_name, &server.1.protocol_version).await?, None))
+                server.0.call_tool(tool_name, json_args, &server.1.server_name, &server.1.protocol_version).await
             },
             None => Err(MyError::ToolNotExistError{id: id.to_string(), info: "HttpServers::run()".to_string()}),
         }

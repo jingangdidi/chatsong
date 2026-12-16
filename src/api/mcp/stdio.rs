@@ -112,6 +112,9 @@ impl StdIoTransport {
             )})
         }
         stdin.flush().await?;
+        /*
+        // 每次发送请求之后，只读取一次 stdout，但 Windows-MCP 除了返回工具执行结果，还可能主动发送通知
+        // 这部分代码收到第一条消息，发现既没有 error 也没有 result，就直接报错了
         drop(stdin);
         // Read response from stdout
         let mut stdout_reader = self.stdout_reader.lock().await;
@@ -128,6 +131,76 @@ impl StdIoTransport {
             .get("result")
             .cloned()
             .ok_or_else(|| MyError::McpError{info: "No result in stdio MCP response".to_string()})
+        */
+
+        // 1. 删除了 drop(stdin)，保证同一个 MCP server 的请求和响应一一对应
+        // 2. 自动跳过 notification
+        // 3. 根据请求 ID 获取对应结果
+        // 4. 支持 MCP server 发起的 ping
+        // 5. 使用 Value::take，避免完整复制包含截图的 JSON
+
+        // 保持 stdin 锁，避免同一个 MCP server 的并发请求互相读取对方的响应
+        let mut reader = self.stdout_reader.lock().await;
+        let mut line = String::new();
+
+        loop {
+            line.clear();
+
+            if reader.read_line(&mut line).await? == 0 {
+                return Err(MyError::McpError {info: format!("MCP stdout closed, id={id}")});
+            }
+
+            if line.trim().is_empty() {
+                continue;
+            }
+
+            let mut msg: Value = serde_json::from_str(&line).map_err(|error| MyError::SerdeJsonFromStrError{error})?;
+
+            // MCP server 主动发送的消息
+            if let Some(method) = msg["method"].as_str() {
+                let Some(peer_id) = msg.get("id") else {
+                    // notification 没有 id，不需要回复
+                    event!(Level::DEBUG, "MCP notification: {}", method);
+                    continue;
+                };
+
+                // server 主动发起的请求
+                let reply = match method {
+                    "ping" => json!({
+                        "jsonrpc": "2.0",
+                        "id": peer_id,
+                        "result": {}
+                    }),
+                    _ => json!({
+                        "jsonrpc": "2.0",
+                        "id": peer_id,
+                        "error": {
+                            "code": -32601,
+                            "message": "Method not found"
+                        }
+                    }),
+                };
+
+                stdin.write_all(format!("{reply}\n").as_bytes()).await?;
+                stdin.flush().await?;
+
+                continue;
+            }
+
+            // 只接收本次请求对应的响应
+            if msg["id"].as_u64() != Some(id) {
+                event!(Level::WARN, "MCP expected id={}, got {}", id, msg["id"]);
+                continue;
+            }
+
+            // JSON-RPC 错误
+            if let Some(error) = msg.get("error") {
+                return Err(MyError::McpError {info: format!("MCP id={id}: {error}")});
+            }
+
+            // 获取真正的 result，避免 clone 大体积 Base64
+            return msg.get_mut("result").map(Value::take).ok_or_else(|| MyError::McpError {info: format!("Missing result for MCP id={id}")});
+        }
     }
 
     /// The initialization phase MUST be the first interaction between client and server.
@@ -147,7 +220,10 @@ impl StdIoTransport {
                     // Parse the MCP initialize result
                     match current_version.get_server_info(result) {
                         Ok((version, name)) => {
-                            if &version == pv {
+                            if &version == pv { // 初始化成功后，客户端需要发送 notifications/initialized
+                                let mut stdin = self.stdin.lock().await;
+                                stdin.write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n").await?;
+                                stdin.flush().await?;
                                 return Ok((version, name))
                             } else {
                                 event!(Level::WARN, "MCP server {} protocol version not match: {}(server) <--> {}(client)", name, version, pv);
@@ -219,7 +295,7 @@ impl StdIoTransport {
     }
 
     /// call tool
-    async fn call_tool(&self, tool_name: &str, arguments: Value, server_name: &str, protocol_version: &str) -> Result<String, MyError> {
+    async fn call_tool(&self, tool_name: &str, arguments: Value, server_name: &str, protocol_version: &str) -> Result<super::McpOutput, MyError> {
         // send request
         let params = json!({
             "name": tool_name,
@@ -295,11 +371,11 @@ impl StdIoServers {
 
 impl MyMcp for StdIoServers {
     /// run command
-    async fn run(&self, id: &str, tool_name: &str, args: &str) -> Result<(String, Option<String>), MyError> {
+    async fn run(&self, id: &str, tool_name: &str, args: &str) -> Result<super::McpOutput, MyError> {
         match self.id_map.get(id) {
             Some(server) => {
                 let json_args: Value = serde_json::from_str(args).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
-                Ok((server.0.call_tool(tool_name, json_args, &server.1.name, &server.1.protocol_version).await?, None))
+                server.0.call_tool(tool_name, json_args, &server.1.name, &server.1.protocol_version).await
             },
             None => Err(MyError::ToolNotExistError{id: id.to_string(), info: "StdIoServers::run()".to_string()}),
         }

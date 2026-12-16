@@ -16,6 +16,7 @@ use openai_dive::v1::{
         ChatMessageContentPart,
         ChatMessageImageContentPart,
         ImageUrlType,
+        ChatMessageTextContentPart,
     },
 };
 //use regex::Regex;
@@ -722,6 +723,7 @@ pub async fn run_tools(
                 let mut stop_error: Option<MyError> = None;
                 let mut calls = call_tool_result.into_iter(); // 在报错时获取迭代器中剩余的工具
                 while let Some(j) = calls.next() {
+                    let mut image_parts = Vec::new();
                     // call tool
                     let mut name_id: Vec<&str> = j.0.split("__").collect();
                     if name_id.len() < 2 && name_id[0] != "activate_skill" {
@@ -737,7 +739,8 @@ pub async fn run_tools(
                             event!(Level::WARN, "{} can't find real tool by model returned `{}`", uuid, j.0);
                         }
                     }
-                    let (mut result, language, is_image) = match try_call_tool(
+                    let mut tool_success = false;
+                    let (mut result, language, is_loaded_image) = match try_call_tool(
                         &uuid,
                         &name_id,
                         &j.1,
@@ -749,10 +752,12 @@ pub async fn run_tools(
                         Some(para_builder_for_sub_agent.clone()),
                         true, // is main agent
                         is_local,
+                        &mut image_parts,
                     ).await {
                         Ok(inner_result) => {
                             match inner_result {
                                 Ok((result, file_option)) => {
+                                    tool_success = true;
                                     try_count = 0;
                                     if name_id[0].starts_with("load_image") {
                                         (result, get_file_language(file_option), true)
@@ -784,15 +789,16 @@ pub async fn run_tools(
                         },
                         Err(e) => {
                             if let MyError::PlanModeError{ref info} = e {
-                                if info.starts_with("skip, this tool has not been executed: ") {
+                                if is_tool_skip(info) {
                                     (info.clone(), "text".to_string(), false)
                                 } else {
-                                    event!(Level::WARN, "{} call tool {}, raw args: {}", uuid, name_id[0], j.1);
-                                    //event!(Level::WARN, "{} call tool {}, safe args: {}", uuid, name_id[0], safe_args);
-                                    return Err(e)
+                                    event!(Level::WARN, "{} call tool {} rejected, raw args: {}", uuid, name_id[0], j.1);
+                                    let error_msg = info.clone();
+                                    stop_error = Some(e);
+                                    (error_msg, "text".to_string(), false)
                                 }
                             } else {
-                                event!(Level::WARN, "{} call tool {}, raw args: {}", uuid, name_id[0], j.1);
+                                event!(Level::WARN, "{} call tool {} rejected, raw args: {}", uuid, name_id[0], j.1);
                                 //event!(Level::WARN, "{} call tool {}, safe args: {}", uuid, name_id[0], safe_args);
                                 //return Err(e)
                                 (format!("call tool {} error: {}", name_id[0], e), "text".to_string(), false)
@@ -802,7 +808,7 @@ pub async fn run_tools(
                     call_tool_count += 1;
 
                     // 更新 goal 状态
-                    if goal_mode && name_id[0] == "update_goal_status" {
+                    if tool_success && (goal_mode && name_id[0] == "update_goal_status") {
                         if let Some(ref mut goal) = my_goal {
                             goal.update_goal_status(GoalStatus::from_str(&result)?)?;
                             result = format!("successfully update goal status to '{}'", result)
@@ -812,7 +818,7 @@ pub async fn run_tools(
                     // 1. send call tool result to user page
                     let messages_num = get_messages_num(&uuid); // 流式输出传输答案时，答案还未插入到服务端记录中，因此这里获取总消息数不需要减1
                     // uuid, id, content, is_left, is_img, is_voice, is_history, is_web, time_model, current_token
-                    let test_result = if is_image {
+                    let test_result = if is_loaded_image {
                         "load image successful".to_string()
                     } else if result.contains("```") {
                         result.clone()
@@ -848,11 +854,22 @@ pub async fn run_tools(
                         call_tool_vec.push(raw_message.clone());
                     }
                     call_tool_vec.push(ChatMessage::Tool{
-                        content: if is_image {
+                        content: if !image_parts.is_empty() {
+                            // MCP 工具返回文本和图片
+                            let mut parts = image_parts.clone();
+                            parts.insert(0, ChatMessageContentPart::Text(
+                                ChatMessageTextContentPart {
+                                    r#type: "text".into(),
+                                    text: result.clone(),
+                                },
+                            ));
+                            ChatMessageContent::ContentPart(parts)
+                        } else if is_loaded_image {
+                            // 内置 load_image 工具
                             ChatMessageContent::ContentPart(vec![
                                 ChatMessageContentPart::Image(
                                     ChatMessageImageContentPart {
-                                        r#type: "image_url".to_string(),
+                                        r#type: "image_url".into(),
                                         image_url: ImageUrlType {
                                             url: result.clone(),
                                             detail: None,
@@ -861,6 +878,7 @@ pub async fn run_tools(
                                 ),
                             ])
                         } else {
+                            // 普通文本工具
                             ChatMessageContent::Text(result.clone())
                         },
                         tool_call_id: j.2.clone(),
@@ -882,7 +900,7 @@ pub async fn run_tools(
                     }
 
                     // 如果是绘图，则把图片显示在页面
-                    if name_id[0] == "image_generation" || name_id[0] == "edit_image" {
+                    if tool_success && (name_id[0] == "image_generation" || name_id[0] == "edit_image") {
                         let img_name = result.split("/").last().unwrap();
                         let image_b64 = image_to_base64(&uuid, img_name)?;
                         if let Err(e) = sender.send(MainData::prepare_sse(&uuid, messages_num+1, image_b64.clone(), true, true, false, false, false, None, Some(0), None, false)?).await { // 传递数据以`data: `起始，以`\n\n`终止
@@ -923,7 +941,19 @@ pub async fn run_tools(
                         history_messages.push(raw_message.clone());
                         is_first = false;
                     }
-                    if is_image {
+                    if !image_parts.is_empty() {
+                        // MCP 工具同时返回文本和图片
+                        image_parts.insert(0, ChatMessageContentPart::Text(
+                            ChatMessageTextContentPart {
+                                r#type: "text".into(),
+                                text: result,
+                            },
+                        ));
+                        history_messages.push(ChatMessage::Tool {
+                            content: ChatMessageContent::ContentPart(image_parts),
+                            tool_call_id: j.2,
+                        });
+                    } else if is_loaded_image {
                         history_messages.push(ChatMessage::Tool{
                             content: ChatMessageContent::ContentPart(vec![ChatMessageContentPart::Image(
                                 ChatMessageImageContentPart {
@@ -1026,6 +1056,7 @@ pub async fn sub_agent(
             CallToolResult::CallTool((raw_message, call_tool_result)) => { // (ChatMessage, Vec<(tool name, tool args, call tool id, content)>)
                 is_first = true;
                 for j in call_tool_result {
+                    let mut image_parts = Vec::new();
                     // call tool
                     let mut name_id: Vec<&str> = j.0.split("__").collect();
                     if name_id.len() < 2 && name_id[0] != "activate_skill" {
@@ -1041,7 +1072,8 @@ pub async fn sub_agent(
                             event!(Level::WARN, "{} sub-agent can't find real tool by model returned `{}`", uuid, j.0);
                         }
                     }
-                    let (mut result, _, is_image) = match Box::pin(try_call_tool(
+                    let mut tool_success = false;
+                    let (mut result, _, is_loaded_image) = match Box::pin(try_call_tool(
                         &uuid,
                         &name_id,
                         &j.1,
@@ -1053,10 +1085,12 @@ pub async fn sub_agent(
                         None,
                         false, // is main agent
                         is_local,
+                        &mut image_parts,
                     )).await {
                         Ok(inner_result) => {
                             match inner_result {
                                 Ok((result, file_option)) => {
+                                    tool_success = true;
                                     try_count = 0;
                                     if name_id[0].starts_with("load_image") {
                                         (result, get_file_language(file_option), true)
@@ -1084,7 +1118,7 @@ pub async fn sub_agent(
                         },
                         Err(e) => {
                             if let MyError::PlanModeError{ref info} = e {
-                                if info.starts_with("sub-agent skip, this tool has not been executed: ") {
+                                if is_tool_skip(info) {
                                     (info.clone(), "text".to_string(), false)
                                 } else {
                                     event!(Level::WARN, "{} sub-agent call tool {}, raw args: {}", uuid, name_id[0], j.1);
@@ -1101,7 +1135,7 @@ pub async fn sub_agent(
                     call_tool_count += 1;
 
                     // 如果是绘图，则把图片显示在页面
-                    if name_id[0] == "image_generation" || name_id[0] == "edit_image" {
+                    if tool_success && (name_id[0] == "image_generation" || name_id[0] == "edit_image") {
                         result = if name_id[0] == "image_generation" {
                             format!("create image successfull: {}", result)
                         } else if name_id[0] == "edit_image" {
@@ -1123,7 +1157,20 @@ pub async fn sub_agent(
                         history_messages.push(raw_message.clone());
                         is_first = false;
                     }
-                    if is_image {
+                    if !image_parts.is_empty() {
+                        // MCP 工具同时返回文本和图片
+                        image_parts.insert(0, ChatMessageContentPart::Text(
+                            ChatMessageTextContentPart {
+                                r#type: "text".into(),
+                                text: result,
+                            },
+                        ));
+
+                        history_messages.push(ChatMessage::Tool {
+                            content: ChatMessageContent::ContentPart(image_parts),
+                            tool_call_id: j.2,
+                        });
+                    } else if is_loaded_image {
                         history_messages.push(ChatMessage::Tool{
                             content: ChatMessageContent::ContentPart(vec![ChatMessageContentPart::Image(
                                 ChatMessageImageContentPart {
@@ -1236,6 +1283,27 @@ pub struct SkillParams {
     skill_name: String,
 }
 
+/// 收集 MCP 返回的图片
+fn queue_images(parts: &mut Vec<ChatMessageContentPart>, images: Vec<String>) {
+    for url in images {
+        parts.push(ChatMessageContentPart::Image(
+            ChatMessageImageContentPart {
+                r#type: "image_url".into(),
+                image_url: ImageUrlType {
+                    url,
+                    detail: None,
+                },
+            },
+        ));
+    }
+}
+
+/// 判断用户是否选择跳过工具
+fn is_tool_skip(info: &str) -> bool {
+    let s = info.strip_prefix("sub-agent ").unwrap_or(info);
+    s.starts_with("skip, this tool has not been executed:") || s.starts_with("skip, this mcp tool has not been executed:")
+}
+
 /// try run tool, if error not from call tool, return Err(), else return Ok(Ok()) or Ok(Err())
 async fn try_call_tool(
     uuid: &str,
@@ -1249,6 +1317,7 @@ async fn try_call_tool(
     para_builder: Option<ChatCompletionParametersBuilder>,
     is_main_agent: bool,
     is_local: bool,
+    image_parts: &mut Vec<ChatMessageContentPart>,
 ) -> Result<Result<(String, Option<String>), MyError>, MyError> {
     if name_id[0] == "activate_skill" {
         //let params: SkillParams = serde_json::from_str(paras).map_err(|e| MyError::SerdeJsonFromStrError{error: e})?;
@@ -1485,7 +1554,16 @@ async fn try_call_tool(
                 }
             }
         }
-        Ok(PARAS.mcp_servers.run(&name_id, paras).await)
+        //Ok(PARAS.mcp_servers.run(&name_id, paras).await)
+        Ok(
+            PARAS.mcp_servers
+                .run_with_images(name_id, paras)
+                .await
+                .map(|(text, images)| {
+                    queue_images(image_parts, images);
+                    (text, None)
+                })
+        )
     } else {
         return Ok(Err(MyError::ToolNotExistError{id: name_id[1].to_string(), info: "run_tools".to_string()}))
     }

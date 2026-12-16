@@ -215,23 +215,30 @@ pub struct CallToolResult {
 }
 
 impl CallTool for CallToolResult {
-    fn get_call_tool_result(value: Value, tool_name: &str, server_name: &str) -> Result<String, MyError> {
+    fn get_call_tool_result(value: Value, tool_name: &str, server_name: &str) -> Result<super::McpOutput, MyError> {
         // Parse the MCP tool result
         let tool_result: Self = serde_json::from_value(value).map_err(|e| MyError::SerdeJsonToStructError{error: e})?;
+        let mut texts = Vec::new();
+        let mut images = Vec::new();
         // get result content
-        let result_text = tool_result.content.into_iter().map(|c| {
-            // currently only support TextContent
-            if let ContentBlock::TextContent(t) = c {
-                t.text
-            } else {
-                "".to_string()
+        for block in tool_result.content {
+            match block {
+                ContentBlock::TextContent(t) => texts.push(t.text),
+                ContentBlock::ImageContent(img) if img.type_ == "image" => {
+                    if !img.mime_type.starts_with("image/") || img.data.is_empty() {
+                        return Err(MyError::McpError {info: format!("Invalid image from {server_name}/{tool_name}")});
+                    }
+                    images.push(format!("data:{};base64,{}", img.mime_type, img.data));
+                    texts.push(format!("[image {}]", images.len()));
+                },
+                _ => {},
             }
-        }).collect::<Vec<String>>().join("\n");
-        // Check if the result indicates an error
-        if tool_result.is_error.unwrap_or(false) {
-            return Err(MyError::McpError{info: format!("mcp stdio tool {} ({}) execution failed: {:?}", server_name, tool_name, result_text)});
         }
-        Ok(result_text)
+        let result_text = texts.join("\n");
+        if tool_result.is_error.unwrap_or(false) {
+            return Err(MyError::McpError {info: format!("mcp tool {} ({}) execution failed: {:?}", server_name, tool_name, result_text)});
+        }
+        Ok((result_text, images))
     }
 }
 

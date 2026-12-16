@@ -28,9 +28,11 @@ pub trait InitResult {
     fn get_server_info(value: Value) -> Result<(String, String), MyError>;
 }
 
+pub type McpOutput = (String, Vec<String>);
+
 /// call tool result
 pub trait CallTool {
-    fn get_call_tool_result(value: Value, tool_name: &str, server_name: &str) -> Result<String, MyError>;
+    fn get_call_tool_result(value: Value, tool_name: &str, server_name: &str) -> Result<McpOutput, MyError>;
 }
 
 /// protocol version
@@ -71,7 +73,7 @@ impl ProtocolVersion {
     }
 
     /// parse call tool result
-    pub fn get_call_tool_result(&self, value: Value, tool_name: &str, server_name: &str) -> Result<String, MyError> {
+    pub fn get_call_tool_result(&self, value: Value, tool_name: &str, server_name: &str) -> Result<McpOutput, MyError> {
         match self {
             Self::Version20250618 => protocol_version_2025_06_18::CallToolResult::get_call_tool_result(value, tool_name, server_name),
             Self::Version20251125 => protocol_version_2025_11_25::CallToolResult::get_call_tool_result(value, tool_name, server_name),
@@ -99,7 +101,7 @@ pub struct ToolInfo {
 /// trait for MCP stdio servers & http servers
 pub trait MyMcp {
     /// run tool
-    fn run(&self, id: &str, tool_name: &str, args: &str) -> impl std::future::Future<Output = Result<(String, Option<String>), MyError>> + Send;
+    fn run(&self, id: &str, tool_name: &str, args: &str) -> impl std::future::Future<Output = Result<McpOutput, MyError>> + Send;
 
     /// get all selected tools name (name format: `name__id`, max name length is 26), description and schema
     fn get_desc_and_schema(&self, selected_tools: Vec<String>) -> Vec<ToolInfo>;
@@ -175,14 +177,19 @@ impl McpServers {
         Self {stdio, http, html: options.join("\n")}
     }
 
-    /// run tool
+    /// 原来的调用接口，只返回文本
     pub async fn run(&self, name_id: &[&str], args: &str) -> Result<(String, Option<String>), MyError> {
+        self.run_with_images(name_id, args).await.map(|(text, _)| (text, None))
+    }
+
+    /// 支持返回文本和图片
+    pub async fn run_with_images(&self, name_id: &[&str], args: &str) -> Result<McpOutput, MyError> {
         if self.stdio.id_map.contains_key(name_id[1]) {
             self.stdio.run(name_id[1], name_id[0], args).await
         } else if self.http.id_map.contains_key(name_id[1]) {
             self.http.run(name_id[1], name_id[0], args).await
         } else {
-            Err(MyError::ToolNotExistError{id: name_id[1].to_string(), info: "Tools::run()".to_string()})
+            Err(MyError::ToolNotExistError {id: name_id[1].to_string(), info: "Tools::run()".to_string()})
         }
     }
 
