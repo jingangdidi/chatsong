@@ -938,13 +938,17 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         <div class='top_add_space' title='{}'>
             <label>{}</label>
             <select id='select-related-uuid' class='left_para for_focus' name='related-uuid'>
-                <option value='-1' disabled selected>--{}--</option>\n", page_data.message.title, page_data.message.label, page_data.message.disabled.as_ref().unwrap(), tmp_option[0].0, tmp_option[1].0, tmp_option[2].0, tmp_option[3].0, tmp_option[4].0, tmp_option[5].0, tmp_option[6].0, tmp_option[7].0, tmp_option[8].0, tmp_option[9].0, tmp_option[10].0, tmp_option[11].0, tmp_option[12].0, tmp_option[13].0, tmp_option[14].0, tmp_option[15].0, tmp_option[16].0, tmp_option[17].0, tmp_option[18].0, tmp_option[19].0, tmp_option[20].0, tmp_option[21].0, page_data.uuid_drop.title, page_data.uuid_drop.label, page_data.uuid_drop.disabled.as_ref().unwrap());
+                <option value='-1' disabled>--{}--</option>\n", page_data.message.title, page_data.message.label, page_data.message.disabled.as_ref().unwrap(), tmp_option[0].0, tmp_option[1].0, tmp_option[2].0, tmp_option[3].0, tmp_option[4].0, tmp_option[5].0, tmp_option[6].0, tmp_option[7].0, tmp_option[8].0, tmp_option[9].0, tmp_option[10].0, tmp_option[11].0, tmp_option[12].0, tmp_option[13].0, tmp_option[14].0, tmp_option[15].0, tmp_option[16].0, tmp_option[17].0, tmp_option[18].0, tmp_option[19].0, tmp_option[20].0, tmp_option[21].0, page_data.uuid_drop.title, page_data.uuid_drop.label, page_data.uuid_drop.disabled.as_ref().unwrap());
     for i in related_uuid_prompt {
         let first_part = match i.0.split_once('-') {
             Some((first, _)) => first.to_string(), // 只显示 uuid 的第一部分
             None => i.0.clone(),
         };
-        result += &format!("                <option value='{}'>{} ({})</option>\n", i.0, first_part, i.1);
+        if uuid.starts_with(&first_part) {
+            result += &format!("                <option value='{}' selected>{} ({})</option>\n", i.0, first_part, i.1);
+        } else {
+            result += &format!("                <option value='{}'>{} ({})</option>\n", i.0, first_part, i.1);
+        }
     }
     result += &format!("            </select>
         </div>
@@ -2089,7 +2093,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     if !chat_name.is_empty() {
         result += &format!("    // 对话名称\n    document.getElementById('input-chat-name').value = \"{}\";\n", chat_name);
     }
-    result += &format!("    var address = 'http://{}:{}{}/chat?q='; // http://127.0.0.1:8080\n    var current_id = {}; // 当前最新message的id，之后插入新问题或答案的id会基于该值继续增加\n    var qa_num = {}; // 问答对数量\n    var m_num = {}; // 信息数\n    var last_is_answer = true; // 最后一条信息是否是回答\n", PARAS.addr_str, PARAS.port, v, next_msg_id, qa_num, m_num);
+    result += &format!("    var address = 'http://{}:{}{}/chat?q='; // http://127.0.0.1:8080\n    var current_id = {}; // 当前最新message的id，之后插入新问题或答案的id会基于该值继续增加\n    var qa_num = {}; // 问答对数量\n    var m_num = {}; // 信息数\n    var last_is_answer = true; // 最后一条信息是否是回答\n    var last_dropdown_uuid = '{}';\n", PARAS.addr_str, PARAS.port, v, next_msg_id, qa_num, m_num, uuid);
     result += r###"    var emptyInput = true; // 全局变量，存储输入问题是否为空
     var no_message = true; // 是否没有获取到效回复，没有获取到，则将添加的msg_res删掉
     var already_clear_log = false; // 是否已清除了当前的记录
@@ -2728,19 +2732,24 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         }
     }
     // 更新相关uuid的下拉项
-    function related_uuid(uuids) {
+    function related_uuid(uuids, current_uuid) {
         clear_all_child('select-related-uuid');
         let options = document.getElementById("select-related-uuid");
         let disabled_option = document.createElement("option");
         disabled_option.setAttribute("value", "-1");
         disabled_option.setAttribute("disabled", "");
-        disabled_option.setAttribute("selected", "");
+        //disabled_option.setAttribute("selected", "");
         disabled_option.text = "--select uuid--";
         options.appendChild(disabled_option);
         for (let i of uuids) {
             let uuid_option = document.createElement("option");
+            let first_part = i[0].split('-')[0];
             uuid_option.setAttribute("value", i[0]);
-            uuid_option.text = i[0].split('-')[0]+' ('+i[1]+')';
+            uuid_option.text = first_part+' ('+i[1]+')';
+            if (current_uuid.startsWith(first_part)) {
+                uuid_option.setAttribute("selected", "");
+                last_dropdown_uuid = current_uuid;
+            }
             options.appendChild(uuid_option);
         }
     }
@@ -3279,11 +3288,14 @@ print(b)
         not_select_uuid = true;
         if (para_uuid === '') { // 输入的uuid优先级要高于下拉选择的uuid
             para_uuid = document.getElementById("select-related-uuid").value;
-            if (para_uuid === '-1') {
+            if (para_uuid === last_dropdown_uuid) {
                 para_uuid = '';
             } else {
                 not_select_uuid = false;
+                last_dropdown_uuid = para_uuid;
             }
+        } else {
+            last_dropdown_uuid = para_uuid;
         }
         // 获取输入的temperature
         var para_temperature = document.getElementById("input-temperature").value;
@@ -3437,7 +3449,7 @@ print(b)
                         document.getElementById("show-in-token").value = jsonData.in_token;
                         document.getElementById("show-out-token").value = jsonData.out_token;
                         document.getElementById("show-context-token").value = jsonData.context_token;
-                        related_uuid(jsonData.related_uuid);
+                        related_uuid(jsonData.related_uuid, jsonData.current_uuid);
                         // 隐藏不相关消息
                         if (jsonData.hide_ids) {
                             restoreAllHiddenMessages(); // 先恢复全部旧隐藏
