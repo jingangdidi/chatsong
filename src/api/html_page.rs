@@ -49,12 +49,12 @@ const ICON_INSERT_MSG: &str = include_str!("../../assets/image/message-plus-circ
 const ICON_GOAL0: &str = include_str!("../../assets/image/target-svgrepo-com-1-0.txt");
 const ICON_GOAL1: &str = include_str!("../../assets/image/target-svgrepo-com-1-1.txt");
 const ICON_MEMORY: &str = include_str!("../../assets/image/brain-svgrepo-com.txt");
-const ICON_SPEAKER0: &str = include_str!("../../assets/image/speaker-xmark-svgrepo-com.txt"); // 关闭
-const ICON_SPEAKER1: &str = include_str!("../../assets/image/speaker-wave-2-svgrepo-com.txt"); // 开启
-const ICON_SAFE0: &str = include_str!("../../assets/image/helmet-svgrepo-com.txt"); // 调用工具需用户允许
-const ICON_SAFE1: &str = include_str!("../../assets/image/skull-outline-of-halloween-svgrepo-com.txt"); // 不询问直接调用任何工具
-const ICON_SYSTEMONE0: &str = include_str!("../../assets/image/decide-svgrepo-off.txt"); // 使用 system one 自动选择工具
-const ICON_SYSTEMONE1: &str = include_str!("../../assets/image/decide-svgrepo-on.txt");
+const ICON_SPEAKER0: &str = include_str!("../../assets/image/speaker-cross-svgrepo-com.txt"); // 关闭
+const ICON_SPEAKER1: &str = include_str!("../../assets/image/speaker-2-svgrepo-com.txt"); // 开启
+const ICON_SAFE0: &str = include_str!("../../assets/image/shield-antivirus-svgrepo-com.txt"); // 调用工具需用户允许
+const ICON_SAFE1: &str = include_str!("../../assets/image/virus-svgrepo-com.txt"); // 不询问直接调用任何工具
+const ICON_SYSTEMONE0: &str = include_str!("../../assets/image/left-side-road-svgrepo-com-off.txt"); // 使用 system one 自动选择工具
+const ICON_SYSTEMONE1: &str = include_str!("../../assets/image/left-side-road-svgrepo-com-on.txt");
 const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.txt");
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
 const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
@@ -3332,6 +3332,7 @@ print(b)
         let req2 = q+"&model="+para_model+"&chatname="+para_chat_name+"&uuid="+para_uuid+"&stream="+para_stm+"&web="+para_web+"&num="+para_num+"&prompt="+para_prompt+"&voice="+para_voice+"&effort="+para_effort+"&temp="+para_temperature+"&topp="+para_top_p+"&tools="+para_tool+"&copychat="+copy_chat+"&compress="+compress+"&plan="+para_plan+"&skills="+para_skill+"&microphone="+start_microphone;
         copy_chat = 'false';
         compress = 'false';
+        console.log(req2);
         return [req, req2];
     }
     // 回答完成后恢复提问输入框
