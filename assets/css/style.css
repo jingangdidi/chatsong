@@ -1183,8 +1183,9 @@
         background-color: white;
         padding: 24px;
         border-radius: 8px;
-        width: 90%;
-        max-width: 400px;
+        width: fit-content;
+        max-width: 900px;
+        min-width: 300px;
         box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
         transform: translateY(-20px);
         transition: transform 0.3s ease;
