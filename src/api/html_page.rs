@@ -2746,7 +2746,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             let first_part = i[0].split('-')[0];
             uuid_option.setAttribute("value", i[0]);
             uuid_option.text = first_part+' ('+i[1]+')';
-            if (current_uuid.startsWith(first_part)) {
+            if (first_part !== '' && current_uuid.startsWith(first_part)) {
                 uuid_option.setAttribute("selected", "");
                 last_dropdown_uuid = current_uuid;
             }
@@ -3332,7 +3332,7 @@ print(b)
         let req2 = q+"&model="+para_model+"&chatname="+para_chat_name+"&uuid="+para_uuid+"&stream="+para_stm+"&web="+para_web+"&num="+para_num+"&prompt="+para_prompt+"&voice="+para_voice+"&effort="+para_effort+"&temp="+para_temperature+"&topp="+para_top_p+"&tools="+para_tool+"&copychat="+copy_chat+"&compress="+compress+"&plan="+para_plan+"&skills="+para_skill+"&microphone="+start_microphone;
         copy_chat = 'false';
         compress = 'false';
-        console.log(req2);
+        //console.log(req2);
         return [req, req2];
     }
     // 回答完成后恢复提问输入框
