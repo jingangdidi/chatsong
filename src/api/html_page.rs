@@ -2109,6 +2109,129 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     var not_select_uuid = true;
     var current_systemone = true;
     let systemone_selected_tools = [];
+"###;
+    result += &format!("
+    function my_toggle(toggle, div_id, img_id) {{
+        const tmpDiv = document.getElementById(div_id);
+        const tmpImg = document.getElementById(img_id);
+        let tmp_src;
+        let tmp_title;
+        if (img_id === 'incognito') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'microphone') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'goal') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'speaker') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'safe') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'systemone') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'ds-web') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else if (img_id === 'auto-hide') {{
+            if (toggle) {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }} else {{
+                tmp_src = '{}';
+                tmp_title = '{}';
+            }}
+        }} else {{
+            tmp_src = '';
+            tmp_title = '';
+        }}
+        if (tmp_src !== null) {{
+            tmpImg.src = tmp_src;
+        }}
+        tmpDiv.title = tmp_title;
+    }}
+    ",
+    // incognito
+    ICON_INCOGNITO2,
+    page_data.incognito[1],
+    ICON_INCOGNITO1,
+    page_data.incognito[0],
+    // microphone
+    ICON_MICROPHONE1,
+    page_data.microphone[1],
+    ICON_MICROPHONE0,
+    page_data.microphone[0],
+    // goal
+    ICON_GOAL1,
+    "",
+    ICON_GOAL0,
+    "",
+    // speaker
+    ICON_SPEAKER1,
+    "",
+    ICON_SPEAKER0,
+    "",
+    // safe
+    ICON_SAFE1,
+    page_data.safe[1],
+    ICON_SAFE0,
+    page_data.safe[0],
+    // systemone
+    ICON_SYSTEMONE0,
+    page_data.systemone[1],
+    ICON_SYSTEMONE1,
+    page_data.systemone[0],
+    // ds-web
+    ICON_DS_WEB1,
+    page_data.ds_web[1],
+    ICON_DS_WEB0,
+    page_data.ds_web[0],
+    // auto-hide
+    ICON_AUTO_HIDE1,
+    page_data.auto_hide[1],
+    ICON_AUTO_HIDE0,
+    page_data.auto_hide[0],
+);
+    result += r###"
     // 左侧下拉菜单选取完成后，自动focus到问题输入框
     document.querySelectorAll('.for_focus').forEach(select => {
         select.addEventListener('change', function() {
@@ -2134,20 +2257,15 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             //console.log(3, toggle);
             open_incognito = false;
         }
+        my_toggle(open_incognito, 'left-incognito', 'incognito');
 "###;
-    result += &format!("        if (open_incognito) {{ // 此时关闭状态，更新后变为开启
-            incognitoImg.src = '{}';
-            incognitoDiv.title = '{}';
-        }} else {{ // 此时开启状态，更新后变为关闭
-            incognitoImg.src = '{}';
-            incognitoDiv.title = '{}';
-        }}
+    result += &format!("
         if (send_update) {{
             fetch('http://{}:{}{}/incognito').catch(error => {{
                 console.error('Failed set incognito:', error);
             }});
         }}
-    }}", ICON_INCOGNITO2, page_data.incognito[1], ICON_INCOGNITO1, page_data.incognito[0], PARAS.addr_str, PARAS.port, v);
+    }}", PARAS.addr_str, PARAS.port, v);
     result += r###"
     // 监听点击无痕模式按钮
     document.getElementById('left-incognito').addEventListener('click', function(event) {
@@ -2159,13 +2277,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const microphoneImg = document.getElementById('microphone');
 "###;
     result += &format!("        const current_close_microphone = microphoneDiv.title.substring(0, 2) === '{}';
-        if (current_close_microphone) {{ // 此时关闭状态，转为开启
-            microphoneImg.src = '{}';
-            microphoneDiv.title = '{}';
-        }} else {{ // 此时开启状态，转为关闭
-            microphoneImg.src = '{}';
-            microphoneDiv.title = '{}';
-        }}
+        my_toggle(current_close_microphone, 'left-microphone', 'microphone');
         if (!current_close_microphone) {{
             fetch('http://{}:{}{}/microphone').catch(error => {{ // 关闭语音模式
                 console.error('Failed close microphone:', error);
@@ -2179,11 +2291,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         }});
         goal_mode = !goal_mode;
         const goalImg = document.getElementById('goal');
-        if (goal_mode) {{
-            goalImg.src = '{}';
-        }} else {{
-            goalImg.src = '{}';
-        }}
+        my_toggle(goal_mode, null, 'goal');
     }})
     // 监听点击开启朗读模式按钮
     document.getElementById('left-speaker').addEventListener('click', function(event) {{
@@ -2199,11 +2307,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                     // 本地请求成功，切换喇叭图标
                     speaker_mode = !speaker_mode;
                     const speakerImg = document.getElementById('speaker');
-                    if (speaker_mode) {{
-                        speakerImg.src = '{}';
-                    }} else {{
-                        speakerImg.src = '{}';
-                    }}
+                    my_toggle(speaker_mode, null, 'speaker');
                 }} else {{
                     console.log('Speaker mode not allowed');
                 }}
@@ -2224,7 +2328,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         fetch('http://{}:{}{}/memory?num='+para_num+'&memory='+m+'&model='+para_model).catch(error => {{ // 进行记忆
             console.error('Failed memory:', error);
         }});
-    }})", page_data.microphone[2], ICON_MICROPHONE1, page_data.microphone[1], ICON_MICROPHONE0, page_data.microphone[0], PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v, ICON_GOAL1, ICON_GOAL0, PARAS.addr_str, PARAS.port, v, ICON_SPEAKER1, ICON_SPEAKER0, PARAS.addr_str, PARAS.port, v);
+    }})", page_data.microphone[2], PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v);
     result += r###"
     // 监听点击关闭语音模式按钮
     document.getElementById('left-microphone').addEventListener('click', function(event) {
@@ -2237,13 +2341,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const safeDiv = document.getElementById('left-safe');
         const safeImg = document.getElementById('safe');
         const current_safe = safeDiv.title.substring(0, 2) === '{}';
-        if (current_safe) {{ // 转为骷髅
-            safeImg.src = '{}';
-            safeDiv.title = '{}';
-        }} else {{ // 转为头盔
-            safeImg.src = '{}';
-            safeDiv.title = '{}';
-        }}
+        my_toggle(current_safe, 'left-safe', 'safe');
         fetch('http://{}:{}{}/safe?safe='+!current_safe).catch(error => {{ // 切换安全模式
             console.error('Failed toggle permission:', error);
         }});
@@ -2252,20 +2350,14 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-safe').addEventListener('click', function(event) {{
         safe_toggle();
     }})
-    ", page_data.safe[2], ICON_SAFE1, page_data.safe[1], ICON_SAFE0, page_data.safe[0], PARAS.addr_str, PARAS.port, v);
+    ", page_data.safe[2], PARAS.addr_str, PARAS.port, v);
     result += &format!("
     // 切换自动选择工具
     function systemone_toggle() {{
         const systemoneDiv = document.getElementById('left-systemone');
         const systemoneImg = document.getElementById('systemone');
         current_systemone = systemoneDiv.title.substring(0, 2) === '{}';
-        if (current_systemone) {{
-            systemoneImg.src = '{}';
-            systemoneDiv.title = '{}';
-        }} else {{
-            systemoneImg.src = '{}';
-            systemoneDiv.title = '{}';
-        }}
+        my_toggle(current_systemone, 'left-systemone', 'systemone');
         fetch('http://{}:{}{}/systemone-toggle?systemone='+!current_systemone).catch(error => {{ // 切换安全模
             console.error('Failed toggle systemone:', error);
         }});
@@ -2274,20 +2366,14 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-systemone').addEventListener('click', function(event) {{
         systemone_toggle();
     }})
-    ", page_data.systemone[2], ICON_SYSTEMONE0, page_data.systemone[1], ICON_SYSTEMONE1, page_data.systemone[0], PARAS.addr_str, PARAS.port, v);
+    ", page_data.systemone[2], PARAS.addr_str, PARAS.port, v);
     result += &format!("
     // 切换启用 DeepSeek 后端的联网能力
     function ds_web_toggle() {{
         const dswebDiv = document.getElementById('left-ds-web');
         const dswebImg = document.getElementById('ds-web');
         const current_ds_web = dswebDiv.title.substring(0, 2) === '{}';
-        if (current_ds_web) {{ // 转为骷髅
-            dswebImg.src = '{}';
-            dswebDiv.title = '{}';
-        }} else {{ // 转为头盔
-            dswebImg.src = '{}';
-            dswebDiv.title = '{}';
-        }}
+        my_toggle(current_ds_web, 'left-ds-web', 'ds-web');
         fetch('http://{}:{}{}/deepseek-web?dsweb='+current_ds_web).catch(error => {{
             console.error('Failed toggle deepseek web:', error);
         }});
@@ -2296,20 +2382,14 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-ds-web').addEventListener('click', function(event) {{
         ds_web_toggle();
     }})
-    ", page_data.ds_web[2], ICON_DS_WEB1, page_data.ds_web[1], ICON_DS_WEB0, page_data.ds_web[0], PARAS.addr_str, PARAS.port, v);
+    ", page_data.ds_web[2], PARAS.addr_str, PARAS.port, v);
     result += &format!("
     // 切换启用自动隐藏无关消息
     function auto_hide_toggle() {{
         const autoHideDiv = document.getElementById('left-auto-hide');
         const autoHideImg = document.getElementById('auto-hide');
         const current_auto_hide = autoHideDiv.title.substring(0, 2) === '{}';
-        if (current_auto_hide) {{
-            autoHideImg.src = '{}';
-            autoHideDiv.title = '{}';
-        }} else {{
-            autoHideImg.src = '{}';
-            autoHideDiv.title = '{}';
-        }}
+        my_toggle(current_auto_hide, 'left-auto-hide', 'auto-hide');
         fetch('http://{}:{}{}/auto-hide?autohide='+current_auto_hide).catch(error => {{
             console.error('Failed toggle auto hide:', error);
         }});
@@ -2318,7 +2398,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-auto-hide').addEventListener('click', function(event) {{
         auto_hide_toggle();
     }})
-    ", page_data.auto_hide[2], ICON_AUTO_HIDE1, page_data.auto_hide[1], ICON_AUTO_HIDE0, page_data.auto_hide[0], PARAS.addr_str, PARAS.port, v);
+    ", page_data.auto_hide[2], PARAS.addr_str, PARAS.port, v);
     // 一键隐藏：向后端要 id 列表，前端批量隐藏
     result += &format!("        // 恢复（取消隐藏）所有已隐藏的聊天消息
         function restoreAllHiddenMessages() {{
@@ -3430,6 +3510,10 @@ print(b)
                 switch (currentEvent) {
                     case 'metadata':
                         incognito_toggle(jsonData.is_incognito);
+                        my_toggle(jsonData.is_safe, 'left-safe', 'safe');
+                        my_toggle(jsonData.is_systemone, 'left-systemone', 'systemone');
+                        my_toggle(jsonData.is_ds_web, 'left-ds-web', 'ds-web');
+                        my_toggle(jsonData.is_auto_hide, 'left-auto-hide', 'auto-hide');
                         if (not_select_uuid) {
                             let answer_id = 'm'+(current_id - 1); // 当前回答的id
                             let msg_lr = document.getElementById(answer_id);

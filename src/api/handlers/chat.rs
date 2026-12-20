@@ -104,6 +104,8 @@ use crate::{
         },
         deepseek_web::allow_deepseek_web,
         auto_hide::allow_auto_hide,
+        safe::is_safe,
+        systemone_toggle::is_systemone,
     },
     system_one::select_msg::hide_unrelevant_msg,
 };
@@ -213,6 +215,10 @@ pub struct MetaData {
     context_token: u32,                   // context token
     current_token: u32,                   // 当前问题或答案的token数，流式输出时该值>0，传递最终token数，问题或非流式输出的答案这里为0
     is_incognito:  bool,                  // 是否无痕模式，true则关闭服务时不保存该对话，直接舍弃，如果是基于之前保存的对话继续提问，则本次新的问答不会保存；false则像常规对话那样，关闭服务时保存至本地
+    is_safe:       bool,
+    is_systemone:  bool,
+    is_ds_web:     bool,
+    is_auto_hide:  bool,
     context_start: usize,                 // 上下文起始
     context_end:   usize,                 // 上下文终止
     close_goal:    bool,                  // 关闭 goal 模式，前端页面 goal 图标切换为关闭
@@ -247,6 +253,10 @@ impl MetaData {
                 None => get_msg_token(&uuid, -1), // 未指定则获取最后一个message的token数，调用该方法前，当前message已经插入，因此获取最后一个message的token就是当前插入message的token
             },
             is_incognito:  is_incognito(&uuid), // 是否无痕模型
+            is_safe:       !is_safe(&uuid),
+            is_systemone:  !is_systemone(&uuid),
+            is_ds_web:     allow_deepseek_web(&uuid),
+            is_auto_hide:  allow_auto_hide(&uuid),
             context_start,                      // 上下文起始
             context_end,                        // 上下文终止
             close_goal,                         // 关闭 goal 模式，前端页面 goal 图标切换为关闭
