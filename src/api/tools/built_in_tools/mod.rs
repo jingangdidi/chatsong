@@ -15,14 +15,12 @@ pub mod filesystem;
 pub mod codebase;
 pub mod web;
 pub mod run_x;
-pub mod hacker_news;
 pub mod schedule;
 pub mod sub_agent;
 pub mod image;
 pub mod other;
 pub mod goal;
 pub mod memory;
-pub mod chat_log;
 pub mod deepseek;
 
 //use sum::Sum;
@@ -75,11 +73,15 @@ use image::{
 use other::{
     Timestamp,
     ExtraAllowedPaths,
+    HackerNews,
+    LoadChatLog,
+
 };
 #[cfg(feature = "systemone-code-search")]
 use other::CodeSearch;
+#[cfg(feature = "bark")]
+use other::Bark;
 
-use hacker_news::HackerNews;
 use schedule::{
     SimpleScheduleTask,
     ComplexScheduleTask,
@@ -87,7 +89,6 @@ use schedule::{
 use sub_agent::SubAgent;
 use goal::UpdateGoalStatus;
 use memory::GetAllMemory;
-use chat_log::LoadChatLog;
 use deepseek::{
     DeepseekSearch,
     DeepseekFetch,
@@ -124,12 +125,10 @@ pub enum Group {
     Web,
     RunX,
     Image,
-    HackerNews,
     ScheduleTask,
     SubAgent,
     UpdateGoalStatus,
     Memory,
-    ChatLog,
     Deepseek,
     Other,
 }
@@ -144,12 +143,10 @@ impl Group {
             Group::Web => "web".to_string(),
             Group::RunX => "run_x".to_string(),
             Group::Image => "image".to_string(),
-            Group::HackerNews => "Hacker News".to_string(),
             Group::ScheduleTask => "schedule task".to_string(),
             Group::SubAgent => "sub-agent".to_string(),
             Group::UpdateGoalStatus => "Update Goal Status".to_string(),
             Group::Memory => "memory".to_string(),
-            Group::ChatLog => "chat log".to_string(),
             Group::Deepseek => "DeepSeek".to_string(),
             Group::Other => "other".to_string(),
         }
@@ -164,12 +161,10 @@ impl Group {
             "web" => Ok(Group::Web),
             "run_x" => Ok(Group::RunX),
             "image" => Ok(Group::Image),
-            "Hacker News" => Ok(Group::HackerNews),
             "schedule task" => Ok(Group::ScheduleTask),
             "sub-agent" => Ok(Group::SubAgent),
             "Update Goal Status" => Ok(Group::UpdateGoalStatus),
             "memory" => Ok(Group::Memory),
-            "chat log" => Ok(Group::ChatLog),
             "DeepSeek" => Ok(Group::Deepseek),
             "other" => Ok(Group::Other),
             _ => Err(MyError::OtherError{info: format!("can not convert \"{}\" to Group", g)})
@@ -254,8 +249,6 @@ impl BuiltInTools {
             // image
             (Arc::new(EditImage::new()), Group::Image),
             (Arc::new(ImageGeneration::new()), Group::Image),
-            // Hacker News
-            (Arc::new(HackerNews::new()), Group::HackerNews),
             // schedule task
             (Arc::new(SimpleScheduleTask::new()), Group::ScheduleTask),
             (Arc::new(ComplexScheduleTask::new()), Group::ScheduleTask),
@@ -265,8 +258,6 @@ impl BuiltInTools {
             (Arc::new(UpdateGoalStatus::new()), Group::UpdateGoalStatus),
             // memory
             (Arc::new(GetAllMemory::new()), Group::Memory),
-            // chat log
-            (Arc::new(LoadChatLog::new()), Group::ChatLog),
             // DeepSeek
             (Arc::new(DeepseekSearch::new()), Group::Deepseek),
             (Arc::new(DeepseekFetch::new()), Group::Deepseek),
@@ -278,6 +269,10 @@ impl BuiltInTools {
             #[cfg(feature = "systemone-code-search")]
             (Arc::new(CodeSearch::new()), Group::Other),
             (Arc::new(ExtraAllowedPaths::new()), Group::Other),
+            (Arc::new(HackerNews::new()), Group::Other),
+            #[cfg(feature = "bark")]
+            (Arc::new(Bark::new()), Group::Other),
+            (Arc::new(LoadChatLog::new()), Group::Other),
         ];
         let mut id_map: HashMap<String, SingleBuiltInTool> = HashMap::new(); // key: tool id, value: SingleBuiltInTool
         let mut groups: HashSet<Group> = HashSet::new(); // tool groups

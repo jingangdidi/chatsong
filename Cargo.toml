@@ -141,3 +141,5 @@ alarm = ["eframe"]
 run-x-linux-landlock = ["dep:landlock", "dep:libc"]
 run-x-linux-bwrap = []
 run-x-macos-seatbelt = []
+
+bark = []

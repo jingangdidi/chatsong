@@ -270,6 +270,13 @@ impl McpServers {
         self.stdio.id_map.contains_key(id) || self.http.id_map.contains_key(id)
     }
 
+    /// check contain server id
+    pub fn contain_server_name(&self, names: &[&str]) -> bool {
+        names.iter().any(|s| {
+            self.stdio.tools.iter().any(|t| t.server_name == *s) || self.http.tools.iter().any(|t| t.server_name == *s)
+        })
+    }
+
     // close all mcp servers
     pub async fn close_all(&self) {
         self.stdio.close_all().await;

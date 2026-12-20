@@ -39,7 +39,7 @@ use crate::{
         MEMORY,
         SimpleMemory,
     },
-    tools::built_in_tools::hacker_news::run_single_llm,
+    tools::built_in_tools::other::hacker_news::run_single_llm,
     openai::for_chat::get_print_token,
 };
 

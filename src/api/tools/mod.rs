@@ -84,7 +84,7 @@ use built_in_tools::{
         read_file::Params as ReadFileParams,
         //read_multiple_files::Params as ReadMultipleFilesParams,
     },
-    hacker_news::hacker_news_summaries,
+    other::hacker_news::hacker_news_summaries,
     schedule::{
         run_simple_schedule_task,
         run_complex_schedule_task,
@@ -106,6 +106,9 @@ use built_in_tools::{
     },
 };
 
+#[cfg(feature = "bark")]
+use built_in_tools::other::bark::{bark_notify, bark_notify_from_payload};
+
 #[cfg(feature = "screen-capture")]
 use built_in_tools::filesystem::screen_capture::Params as ScreenCaptureParams;
 
@@ -113,6 +116,9 @@ use external_tools::ExternalTools;
 
 #[cfg(feature = "alarm")]
 use crate::alarm;
+
+#[cfg(feature = "bark")]
+const COMPUTER_USE: &[&str] = &["Windows-MCP", "computer-use-linux", "peekaboo-mcp"];
 
 /// html pulldown option selected tools
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -1006,6 +1012,12 @@ pub async fn run_tools(
                 } else {
                     break
                 }
+
+                // 如果是 computer use，则通知手机
+                #[cfg(feature = "bark")]
+                if PARAS.mcp_servers.contain_server_name(COMPUTER_USE) {
+                    bark_notify("computer use done", "computer use done").await?;
+                }
             },
         }
         if !goal_mode && call_tool_count > call_tool_limit { // goal 模式不限制
@@ -1531,6 +1543,16 @@ async fn try_call_tool(
                     let tts_path = format!("{}/{}/deepseek_tts_{}", PARAS.outpath, uuid, tmp_time); // 将输出路径固定到当前uuid输出路径，不含格式后缀
                     match deepseek_tts(paras, &tts_path).await {
                         Ok(tts_result) => Ok(Ok((tts_result, None))),
+                        Err(e) => Ok(Err(e)),
+                    }
+                },
+                Err(e) => Ok(Err(e)),
+            },
+            #[cfg(feature = "bark")]
+            "bark" => match PARAS.tools.run(name_id[1], paras) {
+                Ok((payload, _)) => {
+                    match bark_notify_from_payload(&payload).await {
+                        Ok(bark_result) => Ok(Ok((bark_result, None))),
                         Err(e) => Ok(Err(e)),
                     }
                 },

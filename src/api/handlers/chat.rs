@@ -92,7 +92,7 @@ use crate::{
         run_tools_with_plan,
         built_in_tools::{
             goal::render_init_goal_prompt,
-            hacker_news::run_single_llm,
+            other::hacker_news::run_single_llm,
         },
     },
     skills::SelectedSkills,

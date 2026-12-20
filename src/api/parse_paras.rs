@@ -163,6 +163,11 @@ struct Paras {
     #[argh(option, short = 'P')]
     stop_words: Option<String>,
 
+    /// bark url or device key, used for sending push notifications to iPhone/iPad via the Bark app, e.g. `-B https://api.day.app/xxxxxxx` or `-B xxxxxxx`
+    #[cfg(feature = "bark")]
+    #[argh(option, short = 'B')]
+    bark: Option<String>,
+
     /// skills path, default: ./skills
     #[argh(option, short = 'S')]
     skills: Option<String>,
@@ -232,6 +237,8 @@ pub struct ParsedParas {
     pub time:         NaiveDateTime,               // 开启服务时的时间戳，多个电脑同时开启服务，最后保存 graph 时会丢失其他电脑问答的节点，所以每次关闭服务保存 graph 文件时，还要检查下是否有比这个时间戳晚的 graph 文件，有则需要读取这些 graph 文件，将其中的 local 的 uuid 合并到当前 graph 再保存
     pub deepseek_search_api_key: String,           // 用于 search 和 fetch
     pub gpt_image_api_key: Option<(String, String, String)>, // 用于绘图和改图, (api key, base url, model name)
+    #[cfg(feature = "bark")]
+    pub bark_url:     String,                      // bark 的 url（含 device key），用于 bark 工具向手机发送通知；为空表示未配置
 }
 
 /// 解析参数
@@ -473,6 +480,8 @@ pub async fn parse_para() -> Result<ParsedParas, MyError> {
         time: Local::now().naive_local(),
         deepseek_search_api_key,
         gpt_image_api_key,
+        #[cfg(feature = "bark")]
+        bark_url: normalize_bark_url(para.bark)?,
     };
     // 输出路径不存在则创建，已存在则删除其中的空uuid文件夹
     let tmp_outpath = Path::new(&out.outpath);
@@ -563,6 +572,35 @@ fn get_maxage(m: &str) -> Result<Duration, MyError> {
         },
         _ => return Err(MyError::ParaError{para: format!("-m only support SECOND, MINUTE, HOUR, DAY, WEEK, not {}", m)}),
     }
+}
+
+/// 归一化 bark url
+/// 支持2种写法：
+/// 1. 完整 url，例如 `https://api.day.app/xxxxxxxx`，缺少结尾的 `/` 会自动补上
+/// 2. 仅 device key，例如 `xxxxxxxx` → `https://api.day.app/xxxxxxxx/`
+/// 未指定（或为空）返回空字符串，此时调用 bark 工具会提示未配置
+#[cfg(feature = "bark")]
+fn normalize_bark_url(raw: Option<String>) -> Result<String, MyError> {
+    let raw = match raw {
+        Some(r) => r.trim().to_string(),
+        None => return Ok(String::new()),
+    };
+    if raw.is_empty() {
+        return Ok(String::new())
+    }
+    if raw.chars().any(|c| c.is_whitespace()) {
+        return Err(MyError::ParaError{para: format!("-B/--bark must not contain whitespace: {:?}", raw)})
+    }
+    let mut url = if raw.starts_with("http://") || raw.starts_with("https://") {
+        raw
+    } else {
+        format!("https://api.day.app/{}/", raw)
+    };
+    if !url.ends_with('/') {
+        url.push('/');
+    }
+    url::Url::parse(&url).map_err(|e| MyError::UrlParseError{error: e})?;
+    Ok(url)
 }
 
 /// get allowed path
