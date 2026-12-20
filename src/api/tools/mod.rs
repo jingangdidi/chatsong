@@ -1015,7 +1015,7 @@ pub async fn run_tools(
 
                 // 如果是 computer use，则通知手机
                 #[cfg(feature = "bark")]
-                if PARAS.mcp_servers.contain_server_name(COMPUTER_USE) {
+                if is_local && PARAS.mcp_servers.contain_server_name(COMPUTER_USE) {
                     bark_notify("computer use done", "computer use done").await?;
                 }
             },
@@ -1549,14 +1549,18 @@ async fn try_call_tool(
                 Err(e) => Ok(Err(e)),
             },
             #[cfg(feature = "bark")]
-            "bark" => match PARAS.tools.run(name_id[1], paras) {
-                Ok((payload, _)) => {
-                    match bark_notify_from_payload(&payload).await {
-                        Ok(bark_result) => Ok(Ok((bark_result, None))),
-                        Err(e) => Ok(Err(e)),
-                    }
-                },
-                Err(e) => Ok(Err(e)),
+            "bark" => if is_local {
+                match PARAS.tools.run(name_id[1], paras) {
+                    Ok((payload, _)) => {
+                        match bark_notify_from_payload(&payload).await {
+                            Ok(bark_result) => Ok(Ok((bark_result, None))),
+                            Err(e) => Ok(Err(e)),
+                        }
+                    },
+                    Err(e) => Ok(Err(e)),
+                }
+            } else {
+                Ok(Ok(("bark can only be called locally".to_string(), None)))
             },
             _ => Ok(PARAS.tools.run(name_id[1], paras)),
         }
