@@ -59,7 +59,7 @@ const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.tx
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
 const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
 const ICON_HIDE_ALL_TOOL: &str = include_str!("../../assets/image/hide-svgrepo-com.txt"); // 隐藏所有调用工具的信息
-const ICON_DROP_ALL_TOOL: &str = include_str!("../../eye-closed-bold-svgrepo-com.txt"); // 同隐藏所有调用工具的信息，在页面也不显示
+const ICON_DROP_ALL_TOOL: &str = include_str!("../../assets/image/eye-closed-bold-svgrepo-com.txt"); // 同隐藏所有调用工具的信息，在页面也不显示
 const ICON_AUTO_HIDE0: &str = include_str!("../../assets/image/cut-svgrepo-com-0.txt");
 const ICON_AUTO_HIDE1: &str = include_str!("../../assets/image/cut-svgrepo-com-1.txt"); // 启用自动隐藏无关消息
 
