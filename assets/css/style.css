@@ -249,9 +249,21 @@
         transition: transform 0.3s;
     }
 
+    /* 左下丢弃所有调用工具的信息 */
+    #left-drop-all-tool {
+        left: 755px;
+        transition: transform 0.3s ease-in-out; /* 平滑过渡 */
+    }
+
+    #left-drop-all-tool:hover {
+        transform: scale(1.2); /* 放大 */
+        transform-origin: 50% 50%; /* 以中心为原点 */
+        transition: transform 0.3s;
+    }
+
     /* 左下自动选择隐藏的信息 */
     #left-auto-hide {
-        left: 755px;
+        left: 805px;
         transition: transform 0.3s ease-in-out; /* 平滑过渡 */
     }
 

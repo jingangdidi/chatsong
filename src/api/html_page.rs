@@ -59,6 +59,7 @@ const ICON_DS_WEB0: &str = include_str!("../../assets/image/web-svgrepo-com-0.tx
 const ICON_DS_WEB1: &str = include_str!("../../assets/image/web-svgrepo-com-1.txt"); // 启用 DeepSeek 后端的联网能力
 const ICON_COPY_CHAT: &str = include_str!("../../assets/image/copy-svgrepo-com.txt"); // 复制当前对话
 const ICON_HIDE_ALL_TOOL: &str = include_str!("../../assets/image/hide-svgrepo-com.txt"); // 隐藏所有调用工具的信息
+const ICON_DROP_ALL_TOOL: &str = include_str!("../../eye-closed-bold-svgrepo-com.txt"); // 同隐藏所有调用工具的信息，在页面也不显示
 const ICON_AUTO_HIDE0: &str = include_str!("../../assets/image/cut-svgrepo-com-0.txt");
 const ICON_AUTO_HIDE1: &str = include_str!("../../assets/image/cut-svgrepo-com-1.txt"); // 启用自动隐藏无关消息
 
@@ -428,6 +429,7 @@ struct PageInfo {
     copy:          String,      // 点击头像复制
     copy_chat:     String,      // 左下角点击复制对话
     hide_all_tool: String,      // 隐藏所有调用工具的信息
+    drop_all_tool: String,      // 隐藏所有调用工具的信息，在前端页面不显示
     delete:        [String; 2], // 删除问题和回答
     hide:          [String; 2], // 隐藏/恢复问题和回答
     m_qa_token:    [String; 4], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -604,6 +606,7 @@ impl PageInfo {
                 copy:          "click to copy".to_string(), // 点击头像复制
                 copy_chat:     "copy current chat".to_string(), // 复制对话
                 hide_all_tool: "hide all call tool messages".to_string(), // 隐藏所有调用工具的信息
+                drop_all_tool: "drop all call tool messages".to_string(), // 隐藏所有调用工具的信息，在前端页面不显示
                 delete:        ["delete this question".to_string(), "delete this answer".to_string()], // 删除问题和回答
                 hide:          ["hide/restore this question".to_string(), "hide/restore this answer".to_string()], // 隐藏/恢复问题和回答
                 m_qa_token:    ["message ".to_string(), ", Q&A pair ".to_string(), ", ".to_string(), " tokens".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -777,6 +780,7 @@ impl PageInfo {
                 copy:          "点击复制".to_string(), // 点击头像复制
                 copy_chat:     "复制当前对话".to_string(), // 复制对话
                 hide_all_tool: "隐藏所有调用的工具信息".to_string(), // 隐藏所有调用工具的信息
+                drop_all_tool: "丢弃所有调用的工具信息".to_string(), // 隐藏所有调用工具的信息，在前端页面不显示
                 delete:        ["删除该问题".to_string(), "删除该回答".to_string()], // 删除问题和回答
                 hide:          ["隐藏/恢复该问题".to_string(), "隐藏/恢复该回答".to_string()], // 隐藏/恢复问题和回答
                 m_qa_token:    ["第".to_string(), "条信息，第".to_string(), "对问答，".to_string(), "个token".to_string()], // 显示信息数、Q&A对数、token数，4部分，用具体数值拼接
@@ -1257,9 +1261,12 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         <div id='left-hide-all-tool' class='left-bottom' title='{}'>
             <img src='{}' id='hide-all-tool' aria-hidden='true' />
         </div>
+        <div id='left-drop-all-tool' class='left-bottom' title='{}'>
+            <img src='{}' id='drop-all-tool' aria-hidden='true' />
+        </div>
         <div id='left-auto-hide' class='left-bottom' title='{}'>
             <img src='{}' id='auto-hide' aria-hidden='true' />
-        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL, page_data.auto_hide[0], ICON_AUTO_HIDE0);
+        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL, page_data.drop_all_tool, ICON_DROP_ALL_TOOL, page_data.auto_hide[0], ICON_AUTO_HIDE0);
     result += r###"
         <!-- <div>&copy; 2025 Copyright srx</div> -->
         <a href='https://github.com/jingangdidi'>https://github.com/jingangdidi</a>
