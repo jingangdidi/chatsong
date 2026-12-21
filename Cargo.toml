@@ -113,6 +113,19 @@ eframe = { version = "=0.33.3", default-features = false, features = ["default_f
 landlock = { version = "0.4", optional = true }
 libc = { version = "0.2", optional = true }
 
+[target.'cfg(windows)'.dependencies]
+encoding_rs = "0.8"
+sha2 = { version = "0.10", optional = true }
+windows-sys = { version = "0.61.2", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
 [features]
 default = []
 
@@ -141,5 +154,6 @@ alarm = ["eframe"]
 run-x-linux-landlock = ["dep:landlock", "dep:libc"]
 run-x-linux-bwrap = []
 run-x-macos-seatbelt = []
+run-x-windows-unelevated = ["dep:windows-sys", "dep:sha2"]
 
 bark = []

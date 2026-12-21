@@ -114,8 +114,10 @@ impl BuiltIn for RunCommand {
         let output = super::run_output(&mut tool_cmd, &invocation)?;
 
         // 格式化结果
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        //let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string(); // Windows 下中文乱码
+        //let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string(); // Windows 下中文乱码
+        let stdout = super::decode_output(&output.stdout).trim().to_string();
+        let stderr = super::decode_output(&output.stderr).trim().to_string();
 
         Ok(match (stderr.is_empty(), stdout.is_empty()) {
             (false, false) => (format!("stdout:\n{}\n\nstderr:\n{}", stderr, stdout), None),

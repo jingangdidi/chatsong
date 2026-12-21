@@ -13,6 +13,7 @@ compile_error!("Choose exactly one Linux sandbox backend: run-x-linux-landlock o
 #[cfg(any(
     all(target_os = "linux", any(feature = "run-x-linux-landlock", feature = "run-x-linux-bwrap")),
     all(target_os = "macos", feature = "run-x-macos-seatbelt"),
+    all(target_os = "windows", feature = "run-x-windows-unelevated"),
 ))]
 use super::other::get_extra_allowed_path_rules;
 
@@ -24,6 +25,10 @@ mod linux;
 #[cfg(all(target_os = "macos", feature = "run-x-macos-seatbelt"))]
 #[path = "macos-seatbelt.rs"]
 mod macos;
+
+#[cfg(all(target_os = "windows", feature = "run-x-windows-unelevated"))]
+#[path = "windows-unelevated.rs"]
+mod windows;
 
 fn run_output(command: &mut Command, invocation: &str) -> Result<Output, MyError> {
     #[cfg(all(target_os = "linux", any(feature = "run-x-linux-landlock", feature = "run-x-linux-bwrap")))]
@@ -38,9 +43,16 @@ fn run_output(command: &mut Command, invocation: &str) -> Result<Output, MyError
         macos::run_output(command, &path_rules, invocation)?
     };
 
+    #[cfg(all(target_os = "windows", feature = "run-x-windows-unelevated"))]
+    let output = {
+        let path_rules = get_extra_allowed_path_rules()?;
+        windows::run_output(command, &path_rules, invocation)?
+    };
+
     #[cfg(not(any(
         all(target_os = "linux", any(feature = "run-x-linux-landlock", feature = "run-x-linux-bwrap")),
-        all(target_os = "macos", feature = "run-x-macos-seatbelt")
+        all(target_os = "macos", feature = "run-x-macos-seatbelt"),
+        all(target_os = "windows", feature = "run-x-windows-unelevated"),
     )))]
     let output = command.output().map_err(|error| MyError::CommandError {info: format!("failed to execute `{invocation}`: {error:?}")})?;
 
@@ -52,10 +64,12 @@ fn run_output(command: &mut Command, invocation: &str) -> Result<Output, MyError
 
     #[cfg(any(
         all(target_os = "linux", any(feature = "run-x-linux-landlock", feature = "run-x-linux-bwrap")),
-        all(target_os = "macos", feature = "run-x-macos-seatbelt")
+        all(target_os = "macos", feature = "run-x-macos-seatbelt"),
+        all(target_os = "windows", feature = "run-x-windows-unelevated"),
     ))]
     let info = {
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        //let stderr = String::from_utf8_lossy(&output.stderr); // Windows 下中文乱码
+        let stderr = decode_output(&output.stderr);
         let stderr = stderr.trim();
         if stderr.is_empty() {
             info
@@ -65,4 +79,22 @@ fn run_output(command: &mut Command, invocation: &str) -> Result<Output, MyError
     };
 
     Err(MyError::CommandError { info })
+}
+
+/// 解决 Windows 下中文乱码问题
+fn decode_output(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(text) = std::str::from_utf8(bytes) {
+            return std::borrow::Cow::Borrowed(text);
+        }
+
+        let (text, _, _) = encoding_rs::GBK.decode(bytes);
+        text
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        String::from_utf8_lossy(bytes)
+    }
 }

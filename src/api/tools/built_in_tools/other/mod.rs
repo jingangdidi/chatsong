@@ -14,6 +14,7 @@ pub use extra_allowed_path::ExtraAllowedPaths;
 #[cfg(any(
     all(target_os = "linux", any(feature = "run-x-linux-landlock", feature = "run-x-linux-bwrap")),
     all(target_os = "macos", feature = "run-x-macos-seatbelt"),
+    all(target_os = "windows", feature = "run-x-windows-unelevated"),
 ))]
 pub(super) use extra_allowed_path::get_extra_allowed_path_rules;
 pub use hacker_news::HackerNews;
