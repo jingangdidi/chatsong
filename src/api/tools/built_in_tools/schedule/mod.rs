@@ -27,9 +27,9 @@ use uuid::Uuid;
 use openai_dive::v1::resources::chat::ChatMessage;
 
 use crate::{
-    parse_paras::PARAS,
     error::MyError,
     api::handlers::chat::ForComplex,
+    tools::run_builtin,
 };
 
 // 全局管道
@@ -270,7 +270,7 @@ impl SimpleScheduler {
                         event!(Level::INFO, "Job '{}' fired: calling tool '{}'", job.name, tool_name);
                         // 🔥 在这里调用你的 agent 工具系统
                         //    例如: agent.call_tool(&job.tool_name, &job.tool_args).await
-                        match PARAS.tools.run(&tool_id, &tool_args) {
+                        match run_builtin(&tool_id, &tool_args).await {
                             Ok(r) => event!(Level::INFO, "Job '{}' call tool '{}' successfull: {}", job.name, tool_name, r.0),
                             Err(e) => event!(Level::ERROR, "Job '{}' call tool '{}' failed: {}", job.name, tool_name, e),
                         }

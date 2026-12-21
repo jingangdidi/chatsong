@@ -62,6 +62,7 @@ use crate::{
         SkillParams,
         LARGE_FILE_PROMPT,
         SelectedTools,
+        run_builtin,
     },
     api::handlers::chat::get_complex_info,
     skills::SelectedSkills,
@@ -841,7 +842,7 @@ async fn run_sub_agent(
     client: Option<Client>,
     indirect: bool, // 是否主 agent 间接调用，比如主 agent 调用读取大文件，改为通过 sub-agent 间接调用
 ) -> Result<Result<(String, Option<String>), MyError>, MyError> {
-    match PARAS.tools.run(name_id[1], paras) {
+    match run_builtin(name_id[1], paras).await {
         Ok((prompt_tools, _)) => {
             let parts: Vec<&str> = prompt_tools.split("---srx---").collect(); // [prompt, tool1, tool2, ...]
             let tool_map = if parts.len() > 1 {
@@ -911,7 +912,7 @@ async fn try_call_tool(
     } else if PARAS.tools.contain_tool_id(name_id[1]) {
         // 调用工具
         match name_id[0] {
-            "image_generation" => match PARAS.tools.run(name_id[1], paras) {
+            "image_generation" => match run_builtin(name_id[1], paras).await {
                 Ok((image_prompt, _)) => {
                     match image_generation(uuid, image_prompt/*, "gpt-image-2"*/).await {
                         Ok(image_path) => Ok(Ok((image_path, None))),
@@ -920,7 +921,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "edit_image" => match PARAS.tools.run(name_id[1], paras) {
+            "edit_image" => match run_builtin(name_id[1], paras).await {
                 Ok((facial_prompt_image, _)) => {
                     let parts: Vec<&str> = facial_prompt_image.splitn(3, "---srx---").collect(); // [是否强调面部特征, prompt, 图片路径]
                     match edit_image(uuid, parts[0] == "true", parts[2].split("---srx---").map(|img| img.to_string()).collect::<Vec<String>>(), parts[1]/*, "gpt-image-2"*/).await {
@@ -953,7 +954,7 @@ async fn try_call_tool(
                     Ok(n) => n,
                     Err(e) => return Ok(Err(MyError::JsonToStringError{error: e.into()})),
                 };
-                Ok(PARAS.tools.run(name_id[1], &new_run_para))
+                Ok(run_builtin(name_id[1], &new_run_para).await)
             },
             "read_file" if is_main_agent => { // 读取大文件时转为调用 sub-agent
                 let read_file_para: ReadFileParams = parse_tool_args(paras, ArgFixSpec{ array_fields: None, object_fields: None })?;
@@ -966,7 +967,7 @@ async fn try_call_tool(
                 };
                 let metadata = file_path.metadata()?;
                 if metadata.len() < 500000 || if let Some(e) = ext { e == "md" } else { false } { // 直接读取
-                    Ok(PARAS.tools.run(name_id[1], paras))
+                    Ok(run_builtin(name_id[1], paras).await)
                 } else { // 通过 sub_agent 读取
                     event!(Level::INFO, "{} main agent read_file by sub-agent", uuid);
                     let sub_agent_id = PARAS.tools.get_tool_id_by_name("sub_agent").unwrap();
@@ -997,7 +998,7 @@ async fn try_call_tool(
                     true,
                 ).await
             },
-            "web_search" => match PARAS.tools.run(name_id[1], paras) {
+            "web_search" => match run_builtin(name_id[1], paras).await {
                 Ok((query_count, _)) => {
                     let parts: Vec<&str> = query_count.splitn(2, "---srx---").collect(); // [搜索问题, 返回数量]
                     let count = match parts[1].parse::<u8>() {
@@ -1011,7 +1012,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "fetch_url" => match PARAS.tools.run(name_id[1], paras) {
+            "fetch_url" => match run_builtin(name_id[1], paras).await {
                 Ok((url, _)) => {
                     match deepseek_fetch(&url).await {
                         Ok(fetch_result) => Ok(Ok((fetch_result, None))),
@@ -1020,7 +1021,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "ocr" => match PARAS.tools.run(name_id[1], paras) {
+            "ocr" => match run_builtin(name_id[1], paras).await {
                 Ok((file_purpose, _)) => {
                     let parts: Vec<&str> = file_purpose.splitn(2, "---srx---").collect(); // [文件, text_recognition/rich_layout_recognition]
                     match deepseek_ocr(parts[0], parts[1]).await {
@@ -1030,7 +1031,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "asr" => match PARAS.tools.run(name_id[1], paras) {
+            "asr" => match run_builtin(name_id[1], paras).await {
                 Ok((audio_file, _)) => {
                     match deepseek_asr(&audio_file).await {
                         Ok(asr_result) => Ok(Ok((asr_result, None))),
@@ -1039,7 +1040,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "tts" => match PARAS.tools.run(name_id[1], paras) {
+            "tts" => match run_builtin(name_id[1], paras).await {
                 Ok(_) => {
                     let tmp_time = Local::now().format("%Y-%m-%d_%H-%M-%S").to_string(); // 回答的当前时间，例如：2024-10-21_16-35-47
                     let tts_path = format!("{}/{}/deepseek_tts_{}", PARAS.outpath, uuid, tmp_time); // 将输出路径固定到当前uuid输出路径，不含格式后缀
@@ -1050,7 +1051,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            _ => Ok(PARAS.tools.run(name_id[1], paras)),
+            _ => Ok(run_builtin(name_id[1], paras).await),
         }
     } else if PARAS.mcp_servers.contain_server_id(name_id[1]) {
         Ok(PARAS.mcp_servers.run(&name_id, paras).await)

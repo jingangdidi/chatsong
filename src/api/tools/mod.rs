@@ -331,6 +331,14 @@ static SCHEDULE_LIST_REMOVE: &[&str; 21] = &[
     "remove", "delete", "cancel", "terminate", "stop", "kill",
 ];
 
+/// 把调用工具的「同步阻塞」执行丢到 tokio 的阻塞线程池里跑
+/// 返回值与 `PARAS.tools.run` 完全一致，调用方只需在末尾加 `.await`
+pub async fn run_builtin(id: &str, args: &str) -> Result<(String, Option<String>), MyError> {
+    let (tool_id, tool_args) = (id.to_string(), args.to_string());
+    let id_for_err = id.to_string();
+    tokio::task::spawn_blocking(move || PARAS.tools.run(&tool_id, &tool_args)).await.map_err(|e| MyError::OtherError { info: format!("tool `{id_for_err}` blocking task join error: {e}") })?
+}
+
 /// chat with tools: built-in + external tools
 /// This just a simple loop, if not call tool, break the loop, return result
 /// +-------------------------------------------------------------+
@@ -1231,7 +1239,8 @@ async fn run_sub_agent(
     indirect: bool, // 是否主 agent 间接调用，比如主 agent 调用读取大文件，改为通过 sub-agent 间接调用
     is_local: bool,
 ) -> Result<Result<(String, Option<String>), MyError>, MyError> {
-    match PARAS.tools.run(name_id[1], paras) {
+    //match PARAS.tools.run(name_id[1], paras) {
+    match run_builtin(name_id[1], paras).await {
         Ok((prompt_tools, _)) => {
             let parts: Vec<&str> = prompt_tools.split("---srx---").collect(); // [prompt, tool1, tool2, ...]
             let tool_map = if parts.len() > 1 {
@@ -1357,7 +1366,8 @@ async fn try_call_tool(
                         Ok(d) => d,
                         Err(e) => return Ok(Err(MyError::JsonToStringError{error: e.into()})),
                     };
-                    match PARAS.tools.run(name_id[1], &dry_run_para) {
+                    //match PARAS.tools.run(name_id[1], &dry_run_para) {
+                    match run_builtin(name_id[1], &dry_run_para).await {
                         Ok(r) => r.0,
                         Err(e) => return Ok(Err(e)),
                     }
@@ -1380,7 +1390,7 @@ async fn try_call_tool(
         }
         // 调用工具
         match name_id[0] {
-            "image_generation" => match PARAS.tools.run(name_id[1], paras) {
+            "image_generation" => match run_builtin(name_id[1], paras).await {
                 Ok((image_prompt, _)) => {
                     match image_generation(uuid, image_prompt/*, "gpt-image-2"*/).await {
                         Ok(image_path) => Ok(Ok((image_path, None))),
@@ -1389,7 +1399,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "edit_image" => match PARAS.tools.run(name_id[1], paras) {
+            "edit_image" => match run_builtin(name_id[1], paras).await {
                 Ok((facial_prompt_image, _)) => {
                     let parts: Vec<&str> = facial_prompt_image.splitn(3, "---srx---").collect(); // [是否强调面部特征, prompt, 图片路径]
                     match edit_image(uuid, parts[0] == "true", parts[2].split("---srx---").map(|img| img.to_string()).collect::<Vec<String>>(), parts[1]/*, "gpt-image-2"*/).await {
@@ -1399,11 +1409,11 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "simple_schedule" => match PARAS.tools.run(name_id[1], paras) {
+            "simple_schedule" => match run_builtin(name_id[1], paras).await {
                 Ok(_) => Ok(run_simple_schedule_task(paras).await),
                 Err(e) => Ok(Err(e)),
             },
-            "complex_schedule" => match PARAS.tools.run(name_id[1], paras) {
+            "complex_schedule" => match run_builtin(name_id[1], paras).await {
                 Ok(_) => Ok(run_complex_schedule_task(uuid, paras).await),
                 Err(e) => Ok(Err(e)),
             },
@@ -1432,9 +1442,9 @@ async fn try_call_tool(
                     Ok(n) => n,
                     Err(e) => return Ok(Err(MyError::JsonToStringError{error: e.into()})),
                 };
-                Ok(PARAS.tools.run(name_id[1], &new_run_para))
+                Ok(run_builtin(name_id[1], &new_run_para).await)
             },
-            "hacker_news" => match PARAS.tools.run(name_id[1], paras) {
+            "hacker_news" => match run_builtin(name_id[1], paras).await {
                 Ok((save_html, _)) => {
                     match hacker_news_summaries(&uuid, save_html == "true", model).await {
                         Ok(hn_summaries) => Ok(Ok((hn_summaries, None))),
@@ -1454,7 +1464,7 @@ async fn try_call_tool(
                 };
                 let metadata = file_path.metadata()?;
                 if metadata.len() < 500000 || if let Some(e) = ext { e == "md" } else { false } { // 直接读取
-                    Ok(PARAS.tools.run(name_id[1], paras))
+                    Ok(run_builtin(name_id[1], paras).await)
                 } else { // 通过 sub_agent 读取
                     event!(Level::INFO, "{} main agent read_file by sub-agent", uuid);
                     let sub_agent_id = PARAS.tools.get_tool_id_by_name("sub_agent").unwrap();
@@ -1491,11 +1501,11 @@ async fn try_call_tool(
                 ).await
             },
             */
-            "get_all_memory" => match PARAS.tools.run(name_id[1], paras) { // 获取所有记忆
+            "get_all_memory" => match run_builtin(name_id[1], paras).await { // 获取所有记忆
                 Ok(_) => Ok(Ok((get_all_memory(if is_local { "local" } else { uuid }), None))),
                 Err(e) => Ok(Err(e)),
             },
-            "web_search" => match PARAS.tools.run(name_id[1], paras) {
+            "web_search" => match run_builtin(name_id[1], paras).await {
                 Ok((query_count, _)) => {
                     let parts: Vec<&str> = query_count.splitn(2, "---srx---").collect(); // [搜索问题, 返回数量]
                     let count = match parts[1].parse::<u8>() {
@@ -1509,7 +1519,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "fetch_url" => match PARAS.tools.run(name_id[1], paras) {
+            "fetch_url" => match run_builtin(name_id[1], paras).await {
                 Ok((url, _)) => {
                     match deepseek_fetch(&url).await {
                         Ok(fetch_result) => Ok(Ok((fetch_result, None))),
@@ -1518,7 +1528,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "ocr" => match PARAS.tools.run(name_id[1], paras) {
+            "ocr" => match run_builtin(name_id[1], paras).await {
                 Ok((file_purpose, _)) => {
                     let parts: Vec<&str> = file_purpose.splitn(2, "---srx---").collect(); // [文件, text_recognition/rich_layout_recognition]
                     match deepseek_ocr(parts[0], parts[1]).await {
@@ -1528,7 +1538,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "asr" => match PARAS.tools.run(name_id[1], paras) {
+            "asr" => match run_builtin(name_id[1], paras).await {
                 Ok((audio_file, _)) => {
                     match deepseek_asr(&audio_file).await {
                         Ok(asr_result) => Ok(Ok((asr_result, None))),
@@ -1537,7 +1547,7 @@ async fn try_call_tool(
                 },
                 Err(e) => Ok(Err(e)),
             },
-            "tts" => match PARAS.tools.run(name_id[1], paras) {
+            "tts" => match run_builtin(name_id[1], paras).await {
                 Ok(_) => {
                     let tmp_time = Local::now().format("%Y-%m-%d_%H-%M-%S").to_string(); // 回答的当前时间，例如：2024-10-21_16-35-47
                     let tts_path = format!("{}/{}/deepseek_tts_{}", PARAS.outpath, uuid, tmp_time); // 将输出路径固定到当前uuid输出路径，不含格式后缀
@@ -1550,7 +1560,7 @@ async fn try_call_tool(
             },
             #[cfg(feature = "bark")]
             "bark" => if is_local {
-                match PARAS.tools.run(name_id[1], paras) {
+                match run_builtin(name_id[1], paras).await {
                     Ok((payload, _)) => {
                         match bark_notify_from_payload(&payload).await {
                             Ok(bark_result) => Ok(Ok((bark_result, None))),
@@ -1562,7 +1572,7 @@ async fn try_call_tool(
             } else {
                 Ok(Ok(("bark can only be called locally".to_string(), None)))
             },
-            _ => Ok(PARAS.tools.run(name_id[1], paras)),
+            _ => Ok(run_builtin(name_id[1], paras).await),
         }
     } else if PARAS.mcp_servers.contain_server_id(name_id[1]) {
         // 所有 MCP 工具都需要用户允许
@@ -2257,7 +2267,7 @@ async fn function_calling(
                 let name_id: Vec<&str> = i.0.split("__").collect();
                 let result = if PARAS.tools.contain_tool_id(name_id[1]) {
                     if PARAS.approval_all {
-                        match PARAS.tools.run(name_id[1], &i.1) {
+                        match run_builtin(name_id[1], &i.1).await {
                             Ok(r) => r.0,
                             Err(e) => return Ok(Err(e)),
                         }
@@ -2278,7 +2288,7 @@ async fn function_calling(
                                 Ok(d) => d,
                                 Err(e) => return Ok(Err(MyError::JsonToStringError{error: e.into()})),
                             };
-                            match PARAS.tools.run(name_id[1], &dry_run_para) {
+                            match run_builtin(name_id[1], &dry_run_para).await {
                                 Ok(r) => r.0,
                                 Err(e) => return Ok(Err(e)),
                             }
@@ -2288,7 +2298,7 @@ async fn function_calling(
                         match ask_approval(uuid, approval_msg, name_id[0] == "edit_file", sender.clone()).await?.as_ref() {
                             "true" => { // 允许
                                 event!(Level::INFO, "allowed to call tool {}", name_id[0]);
-                                match PARAS.tools.run(name_id[1], &i.1) {
+                                match run_builtin(name_id[1], &i.1).await {
                                     Ok(r) => r.0,
                                     Err(e) => return Ok(Err(e)),
                                 }
@@ -2307,7 +2317,7 @@ async fn function_calling(
                             match ask_approval(uuid, approval_msg, false, sender.clone()).await?.as_ref() {
                                 "true" => { // 允许
                                     event!(Level::INFO, "allowed to call tool {}", name_id[0]);
-                                    match PARAS.tools.run(name_id[1], &i.1) {
+                                    match run_builtin(name_id[1], &i.1).await {
                                         Ok(r) => r.0,
                                         Err(e) => return Ok(Err(e)),
                                     }
@@ -2317,7 +2327,7 @@ async fn function_calling(
                                 new_prompt => return Err(MyError::PlanModeError{info: format!("skip, this tool has not been executed: {}\n{}", name_id[0], new_prompt)}), // 跳过的新指示
                             }
                         } else {
-                            match PARAS.tools.run(name_id[1], &i.1) {
+                            match run_builtin(name_id[1], &i.1).await {
                                 Ok(r) => r.0,
                                 Err(e) => return Ok(Err(e)),
                             }
