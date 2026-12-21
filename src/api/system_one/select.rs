@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value; // json
 
 use crate::{
     //parse_paras::PARAS,
@@ -76,10 +76,18 @@ struct QuestionRequest {
     criteria: Value,
 }
 
+/// question 和 description 对顺序敏感，放到 struct 中
 #[derive(Serialize)]
-struct DecideRequest {
-    state: Value,
-    questions: Vec<QuestionRequest>
+struct DecideState<'a> {
+    question: &'a str,
+    description: &'a str,
+}
+
+#[derive(Serialize)]
+struct DecideRequest<'a> {
+    //state: Value,
+    state: DecideState<'a>,
+    questions: Vec<QuestionRequest>,
 }
 
 #[derive(Deserialize, Default)]
@@ -89,11 +97,11 @@ struct DecideResponse {
 }
 
 #[derive(Debug, Deserialize, Default)]
-struct Answer {
+pub(super) struct Answer {
     #[serde(default)]
-    choice: String,
+    pub(super) choice: String,
     #[serde(default)]
-    probabilities: HashMap<String, f64>,
+    pub(super) probabilities: HashMap<String, f64>,
 }
 
 /// 题目：问什么 + 选项 + 哪个算命中
@@ -130,7 +138,7 @@ impl Criteria {
 }
 
 /// 用 `question` 逐个判断 `items`，一次批量请求，返回顺序与 `items` 一致。
-async fn evaluate(url: &str, question: &str, criteria: &Criteria, items: &[Item]) -> Result<Vec<(String, String, bool, f64)>, MyError> {
+pub(super) async fn evaluate_decisions(url: &str, question: &str, criteria: &Criteria, items: &[Item]) -> Result<Vec<Option<Answer>>, MyError> {
     if items.is_empty() {
         return Ok(Vec::new());
     }
@@ -144,7 +152,11 @@ async fn evaluate(url: &str, question: &str, criteria: &Criteria, items: &[Item]
     let reqs: Vec<DecideRequest> = items
         .iter()
         .map(|item| DecideRequest {
-            state: json!({ "question": question, "description": item.description }),
+            //state: json!({ "question": question, "description": item.description }), // question 和 description 对顺序敏感，放到 struct 中
+            state: DecideState {
+                question,
+                description: item.description.as_str(),
+            },
             questions: vec![QuestionRequest {
                 id: "relevance".into(),
                 kind: "choice".into(),
@@ -168,20 +180,38 @@ async fn evaluate(url: &str, question: &str, criteria: &Criteria, items: &[Item]
     Ok(items
         .iter()
         .zip(resps)
-        .map(|(item, resp)| {
-            let ans = resp.answers.get("relevance");
-            let matched = ans.is_some_and(|a| criteria.matches(&a.choice));
-            let score = ans.and_then(|a| a.probabilities.get(&a.choice).copied()).unwrap_or(0.0);
-            //println!("{}, {}, {}, {:?}", item.id, matched, score, resp.answers);
-            (item.id.clone(), item.name.clone(), matched, score)
+        .map(|(_, mut response)| {
+            let answer = response.answers.remove("relevance");
+            /*
+            if let Some(answer) = &answer {
+                tracing::info!(qa_index = %item.id, choice = %answer.choice, probabilities = ?answer.probabilities, "jev QA decision");
+            }
+            */
+            answer
         })
         .collect())
 }
 
 /// 只要命中的，按分数降序
 pub async fn evaluate_matched(url: &str, question: &str, criteria: &Criteria, items: &[Item]) -> Result<Vec<(String, String, f64)>, MyError> {
-    let mut picked: Vec<_> = evaluate(url, question, criteria, items).await?
-        .into_iter().filter(|p| p.2).map(|t| (t.0, t.1, t.3)).collect();
+    let decisions = evaluate_decisions(url, question, criteria, items).await?;
+
+    let mut picked: Vec<_> = items
+        .iter()
+        .zip(decisions)
+        .filter_map(|(item, decision)| {
+            let answer = decision?;
+            if !criteria.matches(&answer.choice) {
+                return None;
+            }
+            let score = answer
+                .probabilities
+                .get(&answer.choice)
+                .copied()
+                .unwrap_or(0.0);
+            Some((item.id.clone(), item.name.clone(), score))
+        })
+        .collect();
     picked.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
     Ok(picked)
 }

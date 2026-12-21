@@ -830,10 +830,10 @@ pub fn insert_message(uuid: &str, message: ChatMessage, msg_token: Option<(u32, 
     info.messages.push(chat_data);
 }
 
-/// 获取最后一次提问之前的每对对话，返回`Vec<(Vec<该对QA的索引>, 该对QA内容)>`
-pub fn get_previous_qa_pair(uuid: &str) -> Vec<(Vec<usize>, String)> {
+/// 获取最后一次提问之前的每对对话，返回`Vec<(Vec<该对QA的索引>, Vec<该对QA的Q>, Vec<该对QA的A>)>`
+pub fn get_previous_qa_pair(uuid: &str) -> Vec<(Vec<usize>, Vec<String>, Vec<String>)> {
     let (start_idx, end_idx) = get_context_start_end(uuid, false);
-    let mut vec_for_systemone: Vec<(Vec<usize>, String)> = Vec::new();
+    let mut vec_for_systemone = Vec::new();
     let data = DATA.lock().unwrap();
     if let Some(info) = data.get(uuid) {
         let mut last_answer_idx = 0; // 最后一个回答的位置
@@ -848,23 +848,29 @@ pub fn get_previous_qa_pair(uuid: &str) -> Vec<(Vec<usize>, String)> {
             }
         }
         let mut qa_idx_vec = Vec::new(); // 每对问答的索引
-        let mut qa_vec = Vec::new(); // 每对问答的内容
+        let mut questions = Vec::new();
+        let mut answers = Vec::new();
+
         for i in start_idx..last_answer_idx {
-            if let Some((m, is_answer)) = get_msg_content(&info.messages[i].message, &info.messages[i].data) {
-                if is_answer {
-                    qa_idx_vec.push(i);
-                    qa_vec.push(m);
-                    if let ChatMessage::User{..} = &info.messages[i+1].message { // 下一个消息是提问，本次问答结束
-                        vec_for_systemone.push((qa_idx_vec.clone(), qa_vec.join("\n")));
-                        qa_idx_vec.clear();
-                        qa_vec.clear();
-                    }
-                } else {
-                    qa_idx_vec.push(i);
-                    qa_vec.push(m);
+            let entry = &info.messages[i];
+            qa_idx_vec.push(i);
+
+            let Some((body, is_answer)) = get_msg_content(&entry.message, &entry.data) else {
+                continue;
+            };
+
+            if is_answer {
+                answers.push(body);
+
+                if matches!(info.messages.get(i + 1).map(|next| &next.message), Some(ChatMessage::User { .. })) {
+                    vec_for_systemone.push((
+                        std::mem::take(&mut qa_idx_vec),
+                        std::mem::take(&mut questions),
+                        std::mem::take(&mut answers),
+                    ));
                 }
             } else {
-                qa_idx_vec.push(i);
+                questions.push(body);
             }
         }
     }
@@ -873,66 +879,29 @@ pub fn get_previous_qa_pair(uuid: &str) -> Vec<(Vec<usize>, String)> {
 
 /// 获取实际内容，及是否回答
 fn get_msg_content(message: &ChatMessage, data_type: &DataType) -> Option<(String, bool)> {
-    match message {
-        ChatMessage::User{content, ..} => match content {
-            ChatMessageContent::Text(t) => {
-                match data_type {
-                    DataType::Raw(s) => Some((format!("User: {}\n\n", s), false)), // 要进行网络搜索、解析url、解析上传的html、从上传的pdf提取内容、从上传的zip文件提取内容时，存储输入要搜索的问题、url、html文件名、pdf文件名、zip文件名。展示chat记录时展示这个内容，而不是搜索、解析、提取的内容
-                    DataType::Normal | DataType::Voice | DataType::Image(_) => Some((format!("User: {}\n\n", t), false)), // 图片base64字符串，该图片存储在服务端当前uuid路径下。上传的图片或生成的图片
-                    DataType::Hide(_) | DataType::CallTool(_) => None,
-                }
-            },
-            ChatMessageContent::ContentPart(res_vec) => {
-                let mut all_res = "User: ".to_string();
-                for res in res_vec {
-                    match res {
-                        ChatMessageContentPart::Text(text) => {
-                            all_res += &text.text;
-                            all_res += "\n\n";
-                        },
-                        ChatMessageContentPart::Image(image) => {
-                            all_res += &image.image_url.url;
-                            all_res += "\n\n";
-                        },
-                        ChatMessageContentPart::Audio(_) => continue,
-                    }
-                }
-                Some((all_res, false))
-            },
-            ChatMessageContent::None => None,
+    let (content, is_answer) = match message {
+        ChatMessage::User { content, .. } => (content, false),
+        ChatMessage::Assistant { content: Some(content), .. } => (content, true),
+        _ => return None,
+    };
+    let text = match content {
+        ChatMessageContent::Text(text) => match data_type {
+            DataType::Raw(raw) => raw.clone(),
+            DataType::Normal | DataType::Voice | DataType::Image(_) => text.clone(),
+            DataType::Hide(_) | DataType::CallTool(_) => return None,
         },
-        ChatMessage::Assistant{content, ..} => match content {
-            Some(c) => match c {
-                ChatMessageContent::Text(t) => {
-                    match data_type {
-                        DataType::Raw(s) => Some((format!("Assistant: {}\n\n", s), true)), // 要进行网络搜索、解析url、解析上传的html、从上传的pdf提取内容、从上传的zip文件提取内容时，存储输入要搜索的问题、url、html文件名、pdf文件名、zip文件名。展示chat记录时展示这个内容，而不是搜索、解析、提取的内容
-                        DataType::Normal | DataType::Voice | DataType::Image(_) => Some((format!("Assistant: {}\n\n", t), true)), // 图片base64字符串，该图片存储在服务端当前uuid路径下。上传的图片或生成的图片
-                        DataType::Hide(_) | DataType::CallTool(_) => None,
-                    }
-                },
-                ChatMessageContent::ContentPart(res_vec) => {
-                    let mut all_res = "Assistant: ".to_string();
-                    for res in res_vec {
-                        match res {
-                            ChatMessageContentPart::Text(text) => {
-                                all_res += &text.text;
-                                all_res += "\n\n";
-                            },
-                            ChatMessageContentPart::Image(image) => {
-                                all_res += &image.image_url.url;
-                                all_res += "\n\n";
-                            },
-                            ChatMessageContentPart::Audio(_) => continue,
-                        }
-                    }
-                    Some((all_res, true))
-                },
-                ChatMessageContent::None => None,
-            },
-            None => None,
-        },
-        _ => None,
-    }
+        ChatMessageContent::ContentPart(parts) => parts
+            .iter()
+            .filter_map(|part| match part {
+                ChatMessageContentPart::Text(text) => Some(text.text.as_str()),
+                ChatMessageContentPart::Image(image) => Some(image.image_url.url.as_str()),
+                ChatMessageContentPart::Audio(_) => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+        ChatMessageContent::None => return None,
+    };
+    Some((text, is_answer))
 }
 
 /// 隐藏指定Vec<usize>的信息
