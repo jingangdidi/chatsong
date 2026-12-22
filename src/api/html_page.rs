@@ -2407,46 +2407,70 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     }})
     ", page_data.auto_hide[2], PARAS.addr_str, PARAS.port, v);
     // 一键隐藏：向后端要 id 列表，前端批量隐藏
-    result += &format!("        // 恢复（取消隐藏）所有已隐藏的聊天消息
-        function restoreAllHiddenMessages() {{
-            const hiddenEls = document.querySelectorAll('div.chat-txt.is-dimmed');
-            hiddenEls.forEach(el => el.classList.remove('is-dimmed'));
-            return hiddenEls.length;
-        }}
+    result += &format!("    // 恢复（取消隐藏）所有已隐藏的聊天消息
+    function restoreAllHiddenMessages() {{
+        const hiddenEls = document.querySelectorAll('div.chat-txt.is-dimmed');
+        hiddenEls.forEach(el => el.classList.remove('is-dimmed'));
+        return hiddenEls.length;
+    }}
 
-        // 重新计算并更新 last_is_answer：取最后一条有效回答消息是否为 left
-        function updateLastIsAnswer() {{
-            let last_is_answer_new = false;
-            const allDivMsg = document.querySelectorAll('div.chat-txt');
-            for (let i = allDivMsg.length - 1; i >= 0; i--) {{
-                const id_num = BigInt(allDivMsg[i].id.substring(1));
-                if (id_num < 18446744073709551612n) {{
-                    last_is_answer_new = allDivMsg[i].classList.contains('left');
-                    break;
-                }}
+    // 重新计算并更新 last_is_answer：取最后一条有效回答消息是否为 left
+    function updateLastIsAnswer() {{
+        let last_is_answer_new = false;
+        const allDivMsg = document.querySelectorAll('div.chat-txt');
+        for (let i = allDivMsg.length - 1; i >= 0; i--) {{
+            const id_num = BigInt(allDivMsg[i].id.substring(1));
+            if (id_num < 18446744073709551612n) {{
+                last_is_answer_new = allDivMsg[i].classList.contains('left');
+                break;
             }}
-            last_is_answer = last_is_answer_new;
         }}
+        last_is_answer = last_is_answer_new;
+    }}
 
-        // 根据消息 id 列表批量隐藏聊天块（加 is-dimmed），并同步更新外部的 last_is_answer（与单条隐藏逻辑保持一致）
-        function hideChatMessagesByIds(ids) {{
-            if (!ids || ids.length === 0) return 0;
-            let hiddenCount = 0;
-            ids.forEach(s => {{
-                let num;
-                try {{ num = BigInt(s); }} catch {{ return; }}
-                if (num >= 18446744073709551612n) return;
-                const chatTxt = document.getElementById('m' + s);
-                if (chatTxt) {{
-                    chatTxt.classList.add('is-dimmed');
-                    hiddenCount++;
-                }}
-            }});
-            updateLastIsAnswer();
-            return hiddenCount;
-        }}
+    // 根据消息 id 列表批量隐藏聊天块（加 is-dimmed），并同步更新外部的 last_is_answer（与单条隐藏逻辑保持一致）
+    function hideChatMessagesByIds(ids) {{
+        if (!ids || ids.length === 0) return 0;
+        let hiddenCount = 0;
+        ids.forEach(s => {{
+            let num;
+            try {{ num = BigInt(s); }} catch {{ return; }}
+            if (num >= 18446744073709551612n) return;
+            const chatTxt = document.getElementById('m' + s);
+            if (chatTxt) {{
+                chatTxt.classList.add('is-dimmed');
+                hiddenCount++;
+            }}
+        }});
+        updateLastIsAnswer();
+        return hiddenCount;
+    }}
 
-        document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
+    // 根据消息 id 列表把聊天块从 DOM 中直接移除（后端只做隐藏，前端不再显示）
+    function dropChatMessagesByIds(ids) {{
+        if (!ids || ids.length === 0) return 0;
+        let droppedCount = 0;
+        ids.forEach(s => {{
+            let num;
+            try {{ num = BigInt(s); }} catch {{ return; }}
+            if (num >= 18446744073709551612n) return; // rust usize最后4个数是示例信息的id，忽略
+            const chatTxt = document.getElementById('m' + s);
+            if (!chatTxt) return;
+            const box = chatTxt.closest('.user-chat-box, .gpt-chat-box'); // 找到这条消息的外层块
+            if (!box) return;
+            // 每条消息由“时间行 + 内容块”两个相邻 div 组成，必须成对移除，否则页面会留下空的时间行
+            const timeDiv = box.previousElementSibling;
+            if (timeDiv && (timeDiv.classList.contains('right-time') || timeDiv.classList.contains('left-time'))) {{
+                timeDiv.remove();
+            }}
+            box.remove();
+            droppedCount++;
+        }});
+        updateLastIsAnswer(); // 复用已有函数，保持 last_is_answer 与实际 DOM 一致
+        return droppedCount;
+    }}
+
+    document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
         if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
         const response = await fetch('http://{}:{}{}/hide-all-tool');
         if (!response.ok) {{
@@ -2456,7 +2480,18 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const ids = await response.json(); // 例如 ['3','7']
         hideChatMessagesByIds(ids);
     }});
-    ", PARAS.addr_str, PARAS.port, v);
+
+    document.getElementById('left-drop-all-tool').addEventListener('click', async function(event) {{
+        if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
+        const response = await fetch('http://{}:{}{}/hide-all-tool'); // 复用同一个后端接口，后端不改
+        if (!response.ok) {{
+            console.error('drop all call tool messages error');
+            return;
+        }}
+        const ids = await response.json(); // 例如 ['3','7']
+        dropChatMessagesByIds(ids);
+    }});
+    ", PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v);
     result += r###"
     // 监听点击停止对话按钮
     document.getElementById('submit_span').addEventListener('click', function(event) {
