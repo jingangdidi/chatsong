@@ -308,16 +308,7 @@ pub async fn parse_para() -> Result<ParsedParas, MyError> {
             None => other_para.google_search_key,
         },
         #[cfg(feature = "bot")]
-        channels: match para.channels { // 要连接的机器人，当前只支持discord，需要bot的token和guild-id，多个channel`::`间隔，示例：`-C discord:bot-token:guild-id`
-            Some(c) => {
-                let mut channels: Vec<Channel> = Vec::new();
-                for channel in c.split("::") {
-                    channels.push(Channel::new_from_str(channel)?);
-                }
-                channels
-            },
-            None => Vec::new(),
-        },
+        channels: Channel::from_sources(para.channels.as_deref(), other_para.discord)?, // 要连接的机器人，当前只支持discord，需要bot的token和guild-id，多个channel`::`间隔，示例：`-C discord:bot-token:guild-id`
         allowed_path: match para.allowed_path { // allowed path (absolute path (may be not exist), normalized path) for tools, multiple paths separated by commas, default: ./
             Some(w) => get_allowed_path(&w)?,
             None => {
@@ -481,7 +472,7 @@ pub async fn parse_para() -> Result<ParsedParas, MyError> {
         deepseek_search_api_key,
         gpt_image_api_key,
         #[cfg(feature = "bark")]
-        bark_url: normalize_bark_url(para.bark)?,
+        bark_url: normalize_bark_url(para.bark.or(other_para.bark))?,
     };
     // 输出路径不存在则创建，已存在则删除其中的空uuid文件夹
     let tmp_outpath = Path::new(&out.outpath);
@@ -589,7 +580,7 @@ fn normalize_bark_url(raw: Option<String>) -> Result<String, MyError> {
         return Ok(String::new())
     }
     if raw.chars().any(|c| c.is_whitespace()) {
-        return Err(MyError::ParaError{para: format!("-B/--bark must not contain whitespace: {:?}", raw)})
+        return Err(MyError::ParaError{para: "-B/--bark must not contain whitespace".to_string()})
     }
     let mut url = if raw.starts_with("http://") || raw.starts_with("https://") {
         raw
@@ -766,6 +757,12 @@ struct Prompt {
 struct Para {
     ip_address:        String,                  // 要监听的地址，默认127.0.0.1
     port:              u16,                     // 要监听的端口，默认8080
+    #[cfg(feature = "bot")]
+    #[serde(default)]
+    discord: Option<crate::channel::DiscordConfig>,
+    #[cfg(feature = "bark")]
+    #[serde(default)]
+    bark: Option<String>,
     google_engine_key: String,                  // 搜索引擎的key，去google开启并免费获取，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
     google_search_key: String,                  // 搜索api的key，去google开启并免费获取，每天免费100次搜索，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
     allowed_path:      String,                  // allowed path for tools, multiple paths separated by commas, default: ./
@@ -795,9 +792,13 @@ struct Para {
 }
 
 //#[derive(Deserialize)]
-struct OptherPara {
+struct OtherPara {
     ip_address:        String,                      // 要监听的地址，默认127.0.0.1
     port:              u16,                         // 要监听的端口，默认8080
+    #[cfg(feature = "bot")]
+    discord: Option<crate::channel::DiscordConfig>,
+    #[cfg(feature = "bark")]
+    bark: Option<String>,
     google_engine_key: String,                      // 搜索引擎的key，去google开启并免费获取，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
     google_search_key: String,                      // 搜索api的key，去google开启并免费获取，每天免费100次搜索，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
     allowed_path:      String,                      // allowed path for tools, multiple paths separated by commas, default: ./
@@ -829,7 +830,7 @@ pub struct Api {
 /// 实现Api的方法
 impl Api {
     /// 初始化模型参数
-    async fn new(config_file: Option<String>) -> Result<(Self, OptherPara), MyError> {
+    async fn new(config_file: Option<String>) -> Result<(Self, OtherPara), MyError> {
         // 获取参数文件，先在当前路径下检查是否有config.txt，如果没有，再去程序所在路径下检查是否有config.txt，还没有则在当前路径下生成一个模板config.txt，供用户修改
         let config_file = match config_file {
             Some(c) => PathBuf::from(c),
@@ -943,9 +944,13 @@ impl Api {
                     pulldown_prompt, // 给html使用的prompt下拉选项字符串，用于创建页面
                     pulldown_model,  // 给html使用的模型下拉选项字符串，用于创建页面
                 },
-                OptherPara {
+                OtherPara {
                     ip_address:        all_para.ip_address,                         // 要监听的地址，默认127.0.0.1
                     port:              all_para.port,                               // 要监听的端口，默认8080
+                    #[cfg(feature = "bot")]
+                    discord: all_para.discord,
+                    #[cfg(feature = "bark")]
+                    bark: all_para.bark,
                     google_engine_key: all_para.google_engine_key,                  // 搜索引擎的key，去google开启并免费获取，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
                     google_search_key: all_para.google_search_key,                  // 搜索api的key，去google开启并免费获取，每天免费100次搜索，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
                     allowed_path:      all_para.allowed_path,                       // allowed path for tools, multiple paths separated by commas, default: ./

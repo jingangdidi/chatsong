@@ -1,6 +1,8 @@
 (
     ip_address: "127.0.0.1",       // required
     port: 8080,                    // required
+    discord: None,                 // Some((token: "your Discord Bot Token", user_id: "your Discord ID")),
+    bark: None,                    // Some("your Bark url or device key")
     google_engine_key: "",         // optional, used for web search
     google_search_key: "",         // optional, used for web search
     allowed_path: "./",            // optional, allowed path for tools, multiple paths separated by commas, default: ./

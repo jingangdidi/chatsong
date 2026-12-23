@@ -63,9 +63,9 @@ impl Skills {
 
     pub fn get_group_available_skills_prompt(&self, group: String) -> String {
         let mut prompt = String::from("<available_skills>\n");
-        let group_string = format!("skill_group_{}", group);
+        //let group_string = format!("skill_group_{}", group);
         for skill in &self.available {
-            if skill.group == group_string {
+            if skill.group == group {
                 //prompt.push_str(&format!("- {}\n", skill.meta.name)); // 节省token可省略description
                 prompt.push_str(&format!("- {}: {}\n", skill.meta.name, skill.meta.description));
             }

@@ -691,6 +691,8 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                 if let Some(top_p) = client_para.top_p {
                     para_builder.top_p(top_p);
                 }
+                #[cfg(feature = "bot")]
+                let desktop_turn = (!client_para.plan_mode && !client_para.microphone).then(|| crate::channel::DesktopTurn::begin(addr, &client_para.uuid));
                 if client_para.selected_tools.is_some() || client_para.selected_skills.is_some() {
                     let tmp_uuid = client_para.uuid.clone();
                     let (sender, mut receiver) = channel(100); // 设置管道缓存大小，管道中缓存满了，则send将会阻塞
@@ -711,6 +713,12 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             };
                             run_tools(client_para.selected_tools, client_para.selected_skills, tmp_uuid.clone(), sender.clone(), client, para_builder.clone(), &client_para.model, raw_goal, is_local).await
                         };
+                        #[cfg(feature = "bot")]
+                        if tool_error.is_ok() {
+                            if let Some(turn) = desktop_turn {
+                                turn.finish();
+                            }
+                        }
                         if let Err(e) = tool_error {
                             event!(Level::ERROR, "{} receive call tool result error: {}", tmp_uuid, e);
                             // 1. send to user page
@@ -1042,6 +1050,8 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             yield tmp;
                         }
                     }
+                    #[cfg(feature = "bot")]
+                    crate::channel::desktop_selected(addr, &tmp_uuid);
                     let meta_data = MetaData::new(tmp_uuid.clone(), Some(0), false, is_local, hide_ids);
                     let tmp: Result<Vec<u8>, MyError> = Ok(meta_data.prepare_sse(&tmp_uuid)?);
                     yield tmp;

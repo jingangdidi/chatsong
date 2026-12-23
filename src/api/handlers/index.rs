@@ -52,5 +52,7 @@ pub async fn index(uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>,
     let is_local = is_local_request(&ip);
     // 创建返回的模板
     let tmp_tpl = create_main_page(&uuid, uri.path().to_string(), is_local);
+    #[cfg(feature = "bot")]
+    crate::channel::desktop_selected(addr, &uuid);
     (cookie_jar, tmp_tpl.into())
 }

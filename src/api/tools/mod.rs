@@ -2405,6 +2405,11 @@ async fn send_and_record_message(uuid: &str, msg: String, step_num: usize, model
 
 /// ask approval
 async fn ask_approval(uuid: &str, msg: String, is_diff: bool, sender: Sender<Vec<u8>>) -> Result<String, MyError> {
+    #[cfg(feature = "bot")]
+    if crate::channel::mobile_approval(uuid, &sender) {
+        return Ok("true".to_owned());
+    }
+
     let messages_num = get_messages_num(uuid); // 流式输出传输答案时，答案还未插入到服务端记录中，因此这里获取总消息数不需要减1
     if let Err(e) = sender.send(MainData::prepare_sse(uuid, messages_num, "".to_string(), true, false, false, false, false, None, Some(0), Some(msg.replace("\n", "srxtzn")), is_diff)?).await { // 传递数据以`data: `起始，以`\n\n`终止
         event!(Level::WARN, "ask approval error: {:?}", e);
