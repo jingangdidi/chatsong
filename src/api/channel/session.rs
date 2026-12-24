@@ -2,7 +2,7 @@
 use super::{MOBILE, settings::Settings, text::final_text};
 use crate::{
     api::handlers::{
-        chat::{chat, get_qa_msg_p},
+        chat::{chat_inner, get_qa_msg_p},
         goal::running_goal,
     },
     graph::get_all_related_uuid,
@@ -12,10 +12,9 @@ use crate::{
     tools::run_tools,
 };
 use axum::{
-    extract::{ConnectInfo, OriginalUri, Query},
+    extract::OriginalUri,
     http::Uri,
 };
-use axum_extra::extract::cookie::CookieJar;
 use chrono::Local;
 use openai_dive::v1::{
     api::Client,
@@ -51,8 +50,7 @@ impl Session {
     }
 
     pub async fn new(settings: Settings, prompt: usize) -> Result<Self, String> {
-        // Use Chatsong's own prompt.txt + Info initialization. Passing no old
-        // cookie avoids pop_message_before_end on the desktop's current UUID.
+        // No source conversation: leave pending desktop messages intact.
         let params = HashMap::from([
             ("q".into(), "1".into()),
             ("prompt".into(), prompt.to_string()),
@@ -60,20 +58,15 @@ impl Session {
             ("num".into(), settings.num.clone()),
             ("chatname".into(), String::new()),
         ]);
-        let (jar, _response) = Box::pin(chat(
-            Query(params),
+        let (id, _response) = Box::pin(chat_inner(
+            params,
             OriginalUri(Uri::from_static("/v1/chat")),
-            ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))),
-            CookieJar::new(),
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            None,
             String::new(),
         ))
         .await
         .map_err(|_| "无法新建会话")?;
-        let id = jar
-            .get("srx-tzn")
-            .ok_or("创建会话未返回 UUID")?
-            .value()
-            .to_owned();
         // With no prompt, the normal Web response creates Info lazily. Only
         // materialize a fresh UUID here, never restore hidden messages on bind.
         if !info::contain_uuid(&id) {

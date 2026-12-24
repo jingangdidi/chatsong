@@ -415,7 +415,6 @@ struct PageInfo {
     message:       LeftInfo,    // 上下文消息数
     web:           LeftInfo,    // 网络搜索
     prompt_name:   LeftInfo,    // 当前prompt名称
-    uuid_current:  LeftInfo,    // 当前uuid
     input:         LeftInfo,    // 输入的总token数
     output:        LeftInfo,    // 输出的总token数
     context_len:   LeftInfo,    // context tokens
@@ -508,13 +507,6 @@ impl PageInfo {
                 prompt_name: LeftInfo{ // 当前prompt名称
                     label:       "current prompt".to_string(),
                     title:       "current prompt".to_string(),
-                    disabled:    None,
-                    option:      None,
-                    placeholder: None,
-                },
-                uuid_current: LeftInfo{ // 当前uuid
-                    label:       "current uuid".to_string(),
-                    title:       "current uuid，remember this UUID, you may revisit and inquire about it at any time thereafter".to_string(),
                     disabled:    None,
                     option:      None,
                     placeholder: None,
@@ -682,13 +674,6 @@ impl PageInfo {
                 prompt_name: LeftInfo{ // 当前prompt名称
                     label:       "当前prompt".to_string(),
                     title:       "当前对话的prompt".to_string(),
-                    disabled:    None,
-                    option:      None,
-                    placeholder: None,
-                },
-                uuid_current: LeftInfo{ // 当前uuid
-                    label:       "当前uuid".to_string(),
-                    title:       "当前对话的uuid，记住该uuid，之后可再次查看并提问".to_string(),
                     disabled:    None,
                     option:      None,
                     placeholder: None,
@@ -942,13 +927,13 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         <div class='top_add_space' title='{}'>
             <label>{}</label>
             <select id='select-related-uuid' class='left_para for_focus' name='related-uuid'>
-                <option value='-1' disabled>--{}--</option>\n", page_data.message.title, page_data.message.label, page_data.message.disabled.as_ref().unwrap(), tmp_option[0].0, tmp_option[1].0, tmp_option[2].0, tmp_option[3].0, tmp_option[4].0, tmp_option[5].0, tmp_option[6].0, tmp_option[7].0, tmp_option[8].0, tmp_option[9].0, tmp_option[10].0, tmp_option[11].0, tmp_option[12].0, tmp_option[13].0, tmp_option[14].0, tmp_option[15].0, tmp_option[16].0, tmp_option[17].0, tmp_option[18].0, tmp_option[19].0, tmp_option[20].0, tmp_option[21].0, page_data.uuid_drop.title, page_data.uuid_drop.label, page_data.uuid_drop.disabled.as_ref().unwrap());
+                <option value='-1' disabled selected>--{}--</option>\n", page_data.message.title, page_data.message.label, page_data.message.disabled.as_ref().unwrap(), tmp_option[0].0, tmp_option[1].0, tmp_option[2].0, tmp_option[3].0, tmp_option[4].0, tmp_option[5].0, tmp_option[6].0, tmp_option[7].0, tmp_option[8].0, tmp_option[9].0, tmp_option[10].0, tmp_option[11].0, tmp_option[12].0, tmp_option[13].0, tmp_option[14].0, tmp_option[15].0, tmp_option[16].0, tmp_option[17].0, tmp_option[18].0, tmp_option[19].0, tmp_option[20].0, tmp_option[21].0, page_data.uuid_drop.title, page_data.uuid_drop.label, page_data.uuid_drop.disabled.as_ref().unwrap());
     for i in related_uuid_prompt {
         let first_part = match i.0.split_once('-') {
             Some((first, _)) => first.to_string(), // 只显示 uuid 的第一部分
             None => i.0.clone(),
         };
-        if uuid.starts_with(&first_part) {
+        if uuid == i.0.as_str() {
             result += &format!("                <option value='{}' selected>{} ({})</option>\n", i.0, first_part, i.1);
         } else {
             result += &format!("                <option value='{}'>{} ({})</option>\n", i.0, first_part, i.1);
@@ -960,12 +945,6 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         <div class='top_add_space' title='{}'>
             <label>{}</label>
             <input id='show-prompt' class='left_para'>
-        </div>
-
-        <!-- show uuid -->
-        <div class='top_add_space' title='{}'>
-            <label>{}</label>
-            <input id='show-uuid' class='left_para'>
         </div>
 
         <!-- show input token -->
@@ -1039,7 +1018,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             <label>{}</label>
             <input id='select-web' class='left_para for_focus' type='checkbox' name='web'>
             <label for='select-web'></label>
-        </div>\n", page_data.prompt_name.title, page_data.prompt_name.label, page_data.uuid_current.title, page_data.uuid_current.label, page_data.input.title, page_data.input.label, page_data.output.title, page_data.output.label, page_data.context_len.title, page_data.context_len.label, page_data.cot.title, page_data.cot.label, page_data.cot.disabled.as_ref().unwrap(), tmp_option_cot[0].1.as_ref().unwrap(), tmp_option_cot[0].0, tmp_option_cot[1].1.as_ref().unwrap(), tmp_option_cot[1].0, tmp_option_cot[2].1.as_ref().unwrap(), tmp_option_cot[2].0, tmp_option_cot[3].1.as_ref().unwrap(), tmp_option_cot[3].0, tmp_option_cot[4].1.as_ref().unwrap(), tmp_option_cot[4].0, tmp_option_cot[5].1.as_ref().unwrap(), tmp_option_cot[5].0, tmp_option_cot[6].1.as_ref().unwrap(), tmp_option_cot[6].0, tmp_option_cot[7].1.as_ref().unwrap(), tmp_option_cot[7].0, tmp_option_cot[8].1.as_ref().unwrap(), tmp_option_cot[8].0, tmp_option_cot[9].1.as_ref().unwrap(), tmp_option_cot[9].0, tmp_option_cot[10].1.as_ref().unwrap(), tmp_option_cot[10].0, tmp_option_cot[11].1.as_ref().unwrap(), tmp_option_cot[11].0, tmp_option_cot[12].1.as_ref().unwrap(), tmp_option_cot[12].0, page_data.uuid_input.title, page_data.uuid_input.label, page_data.uuid_input.placeholder.as_ref().unwrap(), page_data.plan_mode.title, page_data.plan_mode.label, page_data.web.title, page_data.web.label);
+        </div>\n", page_data.prompt_name.title, page_data.prompt_name.label, page_data.input.title, page_data.input.label, page_data.output.title, page_data.output.label, page_data.context_len.title, page_data.context_len.label, page_data.cot.title, page_data.cot.label, page_data.cot.disabled.as_ref().unwrap(), tmp_option_cot[0].1.as_ref().unwrap(), tmp_option_cot[0].0, tmp_option_cot[1].1.as_ref().unwrap(), tmp_option_cot[1].0, tmp_option_cot[2].1.as_ref().unwrap(), tmp_option_cot[2].0, tmp_option_cot[3].1.as_ref().unwrap(), tmp_option_cot[3].0, tmp_option_cot[4].1.as_ref().unwrap(), tmp_option_cot[4].0, tmp_option_cot[5].1.as_ref().unwrap(), tmp_option_cot[5].0, tmp_option_cot[6].1.as_ref().unwrap(), tmp_option_cot[6].0, tmp_option_cot[7].1.as_ref().unwrap(), tmp_option_cot[7].0, tmp_option_cot[8].1.as_ref().unwrap(), tmp_option_cot[8].0, tmp_option_cot[9].1.as_ref().unwrap(), tmp_option_cot[9].0, tmp_option_cot[10].1.as_ref().unwrap(), tmp_option_cot[10].0, tmp_option_cot[11].1.as_ref().unwrap(), tmp_option_cot[11].0, tmp_option_cot[12].1.as_ref().unwrap(), tmp_option_cot[12].0, page_data.uuid_input.title, page_data.uuid_input.label, page_data.uuid_input.placeholder.as_ref().unwrap(), page_data.plan_mode.title, page_data.plan_mode.label, page_data.web.title, page_data.web.label);
     let tmp_option = page_data.voice.option.as_ref().unwrap();
     result += &format!("<!-- temperature -->
         <div class='top_add_space' title='{}'>
@@ -1089,7 +1068,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         <!-- chat content region -->
         <div id='scrolldown' class='chat-content-area'>", page_data.temp.title, page_data.temp.label, page_data.temp.placeholder.as_ref().unwrap(), page_data.top_p.title, page_data.top_p.label, page_data.top_p.placeholder.as_ref().unwrap(), page_data.stream.title, page_data.stream.label, page_data.voice.title, page_data.voice.label, page_data.voice.disabled.as_ref().unwrap(), tmp_option[0].0, tmp_option[1].0, tmp_option[2].0, tmp_option[3].0, tmp_option[4].0, tmp_option[5].0);
 
-    let (next_msg_id, m_num, qa_num, logs) = get_log_for_display(uuid, true); // cookie对应的chat记录
+    let (next_msg_id, m_num, qa_num, logs) = get_log_for_display(uuid, true); // 当前对话的记录
     for log in logs.iter() {
         if log.is_query { // 用户输入的问题
             let tmp_title = if log.token > 0 {
@@ -1219,10 +1198,10 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     result += &format!("        <button onclick='toggle()' id='left-toggle' class='left-bottom' title='{}'>
             <img src='{}' aria-hidden='true' />
         </button>
-        <a href='http://{}:{}{}/save-log' id='left-save' class='left-bottom' title='{}'>
+        <a id='left-save' class='left-bottom' title='{}'>
             <img src='{}' aria-hidden='true' />
         </a>
-        <a href='http://{}:{}{}/usage' id='left-usage' class='left-bottom' title='{}'>
+        <a href='{}/usage' id='left-usage' class='left-bottom' title='{}'>
             <img src='{}' aria-hidden='true' />
         </a>
         <div id='left-compress' class='left-bottom' title='{}'>
@@ -1266,7 +1245,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         </div>
         <div id='left-auto-hide' class='left-bottom' title='{}'>
             <img src='{}' id='auto-hide' aria-hidden='true' />
-        </div>", page_data.button[0], ICON_SETTING, PARAS.addr_str, PARAS.port, v, page_data.button[1], ICON_DOWNLOAD, PARAS.addr_str, PARAS.port, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL, page_data.drop_all_tool, ICON_DROP_ALL_TOOL, page_data.auto_hide[0], ICON_AUTO_HIDE0);
+        </div>", page_data.button[0], ICON_SETTING, page_data.button[1], ICON_DOWNLOAD, v, page_data.button[2], ICON_HELP, page_data.button[3], ICON_COMPRESS, if is_incognito { &page_data.incognito[1] } else { &page_data.incognito[0] }, if is_incognito { ICON_INCOGNITO2 } else { ICON_INCOGNITO1 }, page_data.microphone[0], ICON_MICROPHONE0, page_data.button[4], ICON_INSERT_MSG, page_data.button[5], ICON_GOAL0, page_data.button[6], ICON_MEMORY, page_data.button[7], ICON_SPEAKER0, page_data.safe[0], ICON_SAFE0, page_data.systemone[1], ICON_SYSTEMONE0, page_data.ds_web[0], ICON_DS_WEB0, page_data.copy_chat, ICON_COPY_CHAT, page_data.hide_all_tool, ICON_HIDE_ALL_TOOL, page_data.drop_all_tool, ICON_DROP_ALL_TOOL, page_data.auto_hide[0], ICON_AUTO_HIDE0);
     result += r###"
         <!-- <div>&copy; 2025 Copyright srx</div> -->
         <a href='https://github.com/jingangdidi'>https://github.com/jingangdidi</a>
@@ -1281,6 +1260,29 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     result += &format!("{}\n", KATEX_EXT_JS);
     result += r###"    </script>
     <script>
+    // 地址栏是当前标签页的对话来源。下载链接也必须绑定消息所属的对话。
+    const apiBase = location.pathname.replace(/\/$/, '');
+    let currentUuid = new URL(location.href).searchParams.get('current_uuid');
+    function apiUrl(path, params = {}, id = currentUuid) {
+        const url = new URL(apiBase + path, location.origin);
+        for (const [key, value] of Object.entries(params)) {
+            if (value != null) url.searchParams.set(key, value);
+        }
+        url.searchParams.set('current_uuid', id);
+        return url.href;
+    }
+    function setCurrentUuid(id) {
+        if (!id) throw new Error('Missing current_uuid');
+        if (id !== currentUuid) {
+            const url = new URL(location.href);
+            url.searchParams.set('current_uuid', id);
+            history.replaceState(history.state, '', url);
+            currentUuid = id;
+        }
+        document.getElementById('left-save').href = apiUrl('/save-log');
+    }
+    setCurrentUuid(currentUuid);
+
         // 数学公式: https://github.com/UziTech/marked-katex-extension
         const options = {
             throwOnError: false,
@@ -1306,11 +1308,11 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                 tmp_div.setAttribute('class', 'details');
                 let tmp_a = document.createElement('a');
                 tmp_a.setAttribute('class', 'title');
-                tmp_a.setAttribute('href', 'http://{}:{}{}/save/{}');
+                tmp_a.href = apiUrl('/save/{}');
                 tmp_a.textContent = 'Download';
                 tmp_div.appendChild(tmp_a);
                 msg.setAttribute('class', 'chat-txt left tile'); // 加上tile
-                msg.appendChild(tmp_div);\n", PARAS.addr_str, PARAS.port, v, log.id);
+                msg.appendChild(tmp_div);\n", log.id);
         }
         result += r###"
             } else { // 文本问题或答案
@@ -1360,10 +1362,9 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     result += &format!("        }}
         markhigh();
         document.getElementById('show-prompt').value = '{}';
-        document.getElementById('show-uuid').value = '{}';
         document.getElementById('show-in-token').value = '{}';
         document.getElementById('show-out-token').value = '{}';
-", prompt_name, uuid, token[0], token[1]);
+", prompt_name, token[0], token[1]);
     // 在输入框通过`@`多选工具
     result += r###"
     (() => {
@@ -2100,7 +2101,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     if !chat_name.is_empty() {
         result += &format!("    // 对话名称\n    document.getElementById('input-chat-name').value = \"{}\";\n", chat_name);
     }
-    result += &format!("    var address = 'http://{}:{}{}/chat?q='; // http://127.0.0.1:8080\n    var current_id = {}; // 当前最新message的id，之后插入新问题或答案的id会基于该值继续增加\n    var qa_num = {}; // 问答对数量\n    var m_num = {}; // 信息数\n    var last_is_answer = true; // 最后一条信息是否是回答\n    var last_dropdown_uuid = '{}';\n", PARAS.addr_str, PARAS.port, v, next_msg_id, qa_num, m_num, uuid);
+    result += &format!("    var current_id = {}; // 下一条消息的 id\n    var qa_num = {}; // 问答对数量\n    var m_num = {}; // 信息数\n    var last_is_answer = true;\n", next_msg_id, qa_num, m_num);
     result += r###"    var emptyInput = true; // 全局变量，存储输入问题是否为空
     var no_message = true; // 是否没有获取到效回复，没有获取到，则将添加的msg_res删掉
     var already_clear_log = false; // 是否已清除了当前的记录
@@ -2265,15 +2266,13 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             open_incognito = false;
         }
         my_toggle(open_incognito, 'left-incognito', 'incognito');
-"###;
-    result += &format!("
-        if (send_update) {{
-            fetch('http://{}:{}{}/incognito').catch(error => {{
+
+        if (send_update) {
+            fetch(apiUrl('/incognito')).catch(error => {
                 console.error('Failed set incognito:', error);
-            }});
-        }}
-    }}", PARAS.addr_str, PARAS.port, v);
-    result += r###"
+            });
+        }
+    }
     // 监听点击无痕模式按钮
     document.getElementById('left-incognito').addEventListener('click', function(event) {
         incognito_toggle(null);
@@ -2286,14 +2285,14 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     result += &format!("        const current_close_microphone = microphoneDiv.title.substring(0, 2) === '{}';
         my_toggle(current_close_microphone, 'left-microphone', 'microphone');
         if (!current_close_microphone) {{
-            fetch('http://{}:{}{}/microphone').catch(error => {{ // 关闭语音模式
+            fetch(apiBase + '/microphone').catch(error => {{ // 关闭语音模式
                 console.error('Failed close microphone:', error);
             }});
         }}
     }}
     // 监听点击开启goal模式按钮，开启之后再点击则无效，goal模式运行完会自动切回关闭状态
     document.getElementById('left-goal').addEventListener('click', function(event) {{
-        fetch('http://{}:{}{}/goal').catch(error => {{ // 开启 goal 模式
+        fetch(apiUrl('/goal')).catch(error => {{ // 开启 goal 模式
             console.error('Failed start goal mode:', error);
         }});
         goal_mode = !goal_mode;
@@ -2302,7 +2301,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     }})
     // 监听点击开启朗读模式按钮
     document.getElementById('left-speaker').addEventListener('click', function(event) {{
-        fetch('http://{}:{}{}/speaker')
+        fetch(apiUrl('/speaker'))
             .then(response => {{
                 if (!response.ok) {{
                     console.error(`HTTP error! status: ${{response.status}}`);
@@ -2328,14 +2327,13 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         var para_num = document.getElementById('select-log-num').value;
         var m = document.getElementById('input_query').value;
         if (m !== '') {{ // 把问题输入框作为要自定义记住的内容，如果为空则表示将当前上下文加入到记忆体
-            m = encodeURIComponent(m);
             document.getElementById('input_query').value = '';
         }}
         var para_model = document.getElementById('select-model').value;
-        fetch('http://{}:{}{}/memory?num='+para_num+'&memory='+m+'&model='+para_model).catch(error => {{ // 进行记忆
+        fetch(apiUrl('/memory', {{ num: para_num, memory: m, model: para_model }})).catch(error => {{ // 进行记忆
             console.error('Failed memory:', error);
         }});
-    }})", page_data.microphone[2], PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v);
+    }})", page_data.microphone[2]);
     result += r###"
     // 监听点击关闭语音模式按钮
     document.getElementById('left-microphone').addEventListener('click', function(event) {
@@ -2349,7 +2347,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const safeImg = document.getElementById('safe');
         const current_safe = safeDiv.title.substring(0, 2) === '{}';
         my_toggle(current_safe, 'left-safe', 'safe');
-        fetch('http://{}:{}{}/safe?safe='+!current_safe).catch(error => {{ // 切换安全模式
+        fetch(apiUrl('/safe', {{ safe: !current_safe }})).catch(error => {{ // 切换安全模式
             console.error('Failed toggle permission:', error);
         }});
     }}
@@ -2357,7 +2355,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-safe').addEventListener('click', function(event) {{
         safe_toggle();
     }})
-    ", page_data.safe[2], PARAS.addr_str, PARAS.port, v);
+    ", page_data.safe[2]);
     result += &format!("
     // 切换自动选择工具
     function systemone_toggle() {{
@@ -2365,7 +2363,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const systemoneImg = document.getElementById('systemone');
         current_systemone = systemoneDiv.title.substring(0, 2) === '{}';
         my_toggle(current_systemone, 'left-systemone', 'systemone');
-        fetch('http://{}:{}{}/systemone-toggle?systemone='+!current_systemone).catch(error => {{ // 切换安全模
+        fetch(apiUrl('/systemone-toggle', {{ systemone: !current_systemone }})).catch(error => {{ // 切换安全模
             console.error('Failed toggle systemone:', error);
         }});
     }}
@@ -2373,7 +2371,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-systemone').addEventListener('click', function(event) {{
         systemone_toggle();
     }})
-    ", page_data.systemone[2], PARAS.addr_str, PARAS.port, v);
+    ", page_data.systemone[2]);
     result += &format!("
     // 切换启用 DeepSeek 后端的联网能力
     function ds_web_toggle() {{
@@ -2381,7 +2379,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const dswebImg = document.getElementById('ds-web');
         const current_ds_web = dswebDiv.title.substring(0, 2) === '{}';
         my_toggle(current_ds_web, 'left-ds-web', 'ds-web');
-        fetch('http://{}:{}{}/deepseek-web?dsweb='+current_ds_web).catch(error => {{
+        fetch(apiUrl('/deepseek-web', {{ dsweb: current_ds_web }})).catch(error => {{
             console.error('Failed toggle deepseek web:', error);
         }});
     }}
@@ -2389,7 +2387,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-ds-web').addEventListener('click', function(event) {{
         ds_web_toggle();
     }})
-    ", page_data.ds_web[2], PARAS.addr_str, PARAS.port, v);
+    ", page_data.ds_web[2]);
     result += &format!("
     // 切换启用自动隐藏无关消息
     function auto_hide_toggle() {{
@@ -2397,7 +2395,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         const autoHideImg = document.getElementById('auto-hide');
         const current_auto_hide = autoHideDiv.title.substring(0, 2) === '{}';
         my_toggle(current_auto_hide, 'left-auto-hide', 'auto-hide');
-        fetch('http://{}:{}{}/auto-hide?autohide='+current_auto_hide).catch(error => {{
+        fetch(apiUrl('/auto-hide', {{ autohide: current_auto_hide }})).catch(error => {{
             console.error('Failed toggle auto hide:', error);
         }});
     }}
@@ -2405,54 +2403,54 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     document.getElementById('left-auto-hide').addEventListener('click', function(event) {{
         auto_hide_toggle();
     }})
-    ", page_data.auto_hide[2], PARAS.addr_str, PARAS.port, v);
+    ", page_data.auto_hide[2]);
     // 一键隐藏：向后端要 id 列表，前端批量隐藏
-    result += &format!("    // 恢复（取消隐藏）所有已隐藏的聊天消息
-    function restoreAllHiddenMessages() {{
+    result += r###"    // 恢复（取消隐藏）所有已隐藏的聊天消息
+    function restoreAllHiddenMessages() {
         const hiddenEls = document.querySelectorAll('div.chat-txt.is-dimmed');
         hiddenEls.forEach(el => el.classList.remove('is-dimmed'));
         return hiddenEls.length;
-    }}
+    }
 
     // 重新计算并更新 last_is_answer：取最后一条有效回答消息是否为 left
-    function updateLastIsAnswer() {{
+    function updateLastIsAnswer() {
         let last_is_answer_new = false;
         const allDivMsg = document.querySelectorAll('div.chat-txt');
-        for (let i = allDivMsg.length - 1; i >= 0; i--) {{
+        for (let i = allDivMsg.length - 1; i >= 0; i--) {
             const id_num = BigInt(allDivMsg[i].id.substring(1));
-            if (id_num < 18446744073709551612n) {{
+            if (id_num < 18446744073709551612n) {
                 last_is_answer_new = allDivMsg[i].classList.contains('left');
                 break;
-            }}
-        }}
+            }
+        }
         last_is_answer = last_is_answer_new;
-    }}
+    }
 
     // 根据消息 id 列表批量隐藏聊天块（加 is-dimmed），并同步更新外部的 last_is_answer（与单条隐藏逻辑保持一致）
-    function hideChatMessagesByIds(ids) {{
+    function hideChatMessagesByIds(ids) {
         if (!ids || ids.length === 0) return 0;
         let hiddenCount = 0;
-        ids.forEach(s => {{
+        ids.forEach(s => {
             let num;
-            try {{ num = BigInt(s); }} catch {{ return; }}
+            try { num = BigInt(s); } catch { return; }
             if (num >= 18446744073709551612n) return;
             const chatTxt = document.getElementById('m' + s);
-            if (chatTxt) {{
+            if (chatTxt) {
                 chatTxt.classList.add('is-dimmed');
                 hiddenCount++;
-            }}
-        }});
+            }
+        });
         updateLastIsAnswer();
         return hiddenCount;
-    }}
+    }
 
     // 根据消息 id 列表把聊天块从 DOM 中直接移除（后端只做隐藏，前端不再显示）
-    function dropChatMessagesByIds(ids) {{
+    function dropChatMessagesByIds(ids) {
         if (!ids || ids.length === 0) return 0;
         let droppedCount = 0;
-        ids.forEach(s => {{
+        ids.forEach(s => {
             let num;
-            try {{ num = BigInt(s); }} catch {{ return; }}
+            try { num = BigInt(s); } catch { return; }
             if (num >= 18446744073709551612n) return; // rust usize最后4个数是示例信息的id，忽略
             const chatTxt = document.getElementById('m' + s);
             if (!chatTxt) return;
@@ -2460,39 +2458,38 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             if (!box) return;
             // 每条消息由“时间行 + 内容块”两个相邻 div 组成，必须成对移除，否则页面会留下空的时间行
             const timeDiv = box.previousElementSibling;
-            if (timeDiv && (timeDiv.classList.contains('right-time') || timeDiv.classList.contains('left-time'))) {{
+            if (timeDiv && (timeDiv.classList.contains('right-time') || timeDiv.classList.contains('left-time'))) {
                 timeDiv.remove();
-            }}
+            }
             box.remove();
             droppedCount++;
-        }});
+        });
         updateLastIsAnswer(); // 复用已有函数，保持 last_is_answer 与实际 DOM 一致
         return droppedCount;
-    }}
+    }
 
-    document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {{
+    document.getElementById('left-hide-all-tool').addEventListener('click', async function(event) {
         if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
-        const response = await fetch('http://{}:{}{}/hide-all-tool');
-        if (!response.ok) {{
+        const response = await fetch(apiUrl('/hide-all-tool'));
+        if (!response.ok) {
             console.error('hide all call tool messages error');
             return;
-        }}
+        }
         const ids = await response.json(); // 例如 ['3','7']
         hideChatMessagesByIds(ids);
-    }});
+    });
 
-    document.getElementById('left-drop-all-tool').addEventListener('click', async function(event) {{
+    document.getElementById('left-drop-all-tool').addEventListener('click', async function(event) {
         if (!isStopped) return; // 与单条删除/隐藏一致：回答结束才允许
-        const response = await fetch('http://{}:{}{}/hide-all-tool'); // 复用同一个后端接口，后端不改
-        if (!response.ok) {{
+        const response = await fetch(apiUrl('/hide-all-tool')); // 复用同一个后端接口，后端不改
+        if (!response.ok) {
             console.error('drop all call tool messages error');
             return;
-        }}
+        }
         const ids = await response.json(); // 例如 ['3','7']
         dropChatMessagesByIds(ids);
-    }});
-    ", PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v);
-    result += r###"
+    });
+
     // 监听点击停止对话按钮
     document.getElementById('submit_span').addEventListener('click', function(event) {
         const microphoneDiv = document.getElementById('left-microphone');
@@ -2529,9 +2526,8 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                 const idx_num = Number(delBtn.id.substring(1));
                 if (idx_num < 18446744073709551612) { // rust usize最后4个数是示例信息的id，没记录在服务端，不需要删除
                     // 向服务端发送删除信息的请求
-"###;
-    result += &format!("                    const response = await fetch('http://{}:{}{}/delmsg/'+delBtn.id);\n", PARAS.addr_str, PARAS.port, v);
-    result += r###"                    if (response.ok) {
+                    const response = await fetch(apiUrl('/delmsg/' + delBtn.id));
+                    if (response.ok) {
                         // 前端删除
                         const parentDiv = delBtn.parentNode; // 获取按钮的父div
                         const nextDiv = parentDiv.nextElementSibling; // 获取下一个相邻的div
@@ -2583,9 +2579,8 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                 const idx_num = Number(hideBtn.id.substring(1));
                 if (idx_num < 18446744073709551612) { // rust usize最后4个数是示例信息的id，没记录在服务端，不需要隐藏
                     // 向服务端发送隐藏/恢复信息的请求
-"###;
-    result += &format!("                    const response = await fetch('http://{}:{}{}/hidemsg/'+hideBtn.id);\n", PARAS.addr_str, PARAS.port, v);
-    result += r###"                    if (response.ok) {
+                    const response = await fetch(apiUrl('/hidemsg/' + hideBtn.id));
+                    if (response.ok) {
                         // 前端隐藏/恢复
                         const parentDiv = hideBtn.parentNode; // 获取按钮的父div
                         const nextDiv = parentDiv.nextElementSibling; // 获取下一个相邻的div
@@ -2743,9 +2738,9 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
     }
 
     // 存储上传的文件
-    let uploadedFiles = {};
     document.getElementById("upload-file").onchange = async function(event) {
-        uploadedFiles = {};
+        const uploadUuid = currentUuid;
+        const uploadedFiles = {};
         const formData = new FormData();
         for (let i = 0; i < event.target.files.length; i++) {
             const file = event.target.files[i];
@@ -2764,6 +2759,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                         // 4. 调用转换函数，并将getDocument作为参数传入
                         const imageBlobs = await convertPdfToImages(file, getDocument, { scale: 1.5 }); // 1.0有点模糊，2.0浪费token
                         // 5. 转换完成后，再将 Blob 添加到 formData
+                        if (uploadUuid !== currentUuid) return;
                         imageBlobs.forEach((blob, i) => {
                             // 页面右侧插入图片
                             uploadedFiles[`${i + 1}.png`] = 'm'+current_id;
@@ -2781,6 +2777,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                             //console.log(`Appended ${fileName} to FormData`);
                         });
                     } catch (error) {
+                        if (uploadUuid !== currentUuid) return;
                         // 这个 catch 块会捕获两种错误：
                         // a) 动态 import() 失败（因为无网络）
                         // b) convertPdfToImages() 内部处理PDF时出错（文件损坏等）
@@ -2818,18 +2815,18 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         */
 
         // 上传
-"###;
-    result += &format!("        fetch('http://{}:{}{}/upload', {{", PARAS.addr_str, PARAS.port, v);
-    result += r###"
+        if (uploadUuid !== currentUuid) return;
+        fetch(apiUrl('/upload', {}, uploadUuid), {
             method: 'POST',
             body: formData
         })
         .then(response => response.json())
         .then(data => {
-            //console.log('服务器返回的上传文件token数:', data);
+            if (uploadUuid !== currentUuid) return;
             Object.entries(uploadedFiles).forEach(([key, value]) => {
                 if (data[key] > 0) {
                     let msg_lr = document.getElementById(value);
+                    if (!msg_lr) return;
                     const currentTitle = msg_lr.getAttribute("title");
 "###;
     result += &format!("                    msg_lr.setAttribute('title', currentTitle+data[key]+'{}');", page_data.m_qa_token[3]);
@@ -2860,7 +2857,7 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         let disabled_option = document.createElement("option");
         disabled_option.setAttribute("value", "-1");
         disabled_option.setAttribute("disabled", "");
-        //disabled_option.setAttribute("selected", "");
+        disabled_option.setAttribute("selected", "");
         disabled_option.text = "--select uuid--";
         options.appendChild(disabled_option);
         for (let i of uuids) {
@@ -2868,9 +2865,8 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
             let first_part = i[0].split('-')[0];
             uuid_option.setAttribute("value", i[0]);
             uuid_option.text = first_part+' ('+i[1]+')';
-            if (first_part !== '' && current_uuid.startsWith(first_part)) {
+            if (current_uuid === i[0]) {
                 uuid_option.setAttribute("selected", "");
-                last_dropdown_uuid = current_uuid;
             }
             options.appendChild(uuid_option);
         }
@@ -2960,9 +2956,8 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
                     if (is_voice) {
                         lr_img.setAttribute('class', 'voice-size'); // 设置voice图标大小
                     }
-"###;
-    result += &format!("                    tmp_a.setAttribute('href', 'http://{}:{}{}/save/'+(current_id-1));\n", PARAS.addr_str, PARAS.port, v);
-    result += r###"                    tmp_a.textContent = 'Download';
+                    tmp_a.href = apiUrl('/save/' + (current_id - 1));
+                    tmp_a.textContent = 'Download';
                     tmp_div.appendChild(tmp_a);
                     msg_lr.appendChild(tmp_div);
                 } else {
@@ -3196,14 +3191,13 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
         var scrollMsg = document.getElementById("scrolldown");
         scrollMsg.scrollTop = scrollMsg.scrollHeight;
     }
-"###;
-    result += &format!("    // ask approval
+    // ask approval
     let wait_approval = false;
     const modal = document.getElementById('permissionModal');
     const messageEl = document.getElementById('modalMessage');
     const modalBox = document.getElementById('modal-box');
-    function showApprovalWindow(msg, useDiff) {{
-        if (useDiff) {{
+    function showApprovalWindow(msg, useDiff) {
+        if (useDiff) {
             /*const diffStr = `
 --- /data/srx/cloud/test.py
 +++ /data/srx/cloud/test.py
@@ -3211,35 +3205,35 @@ pub fn create_main_page(uuid: &str, v: String, is_local: bool) -> String {
 a = 1
 b = 2
 c = 3
--println!('{{}}', a);
+-println!('{}', a);
 +print(a)
 print(b)
 -print(c/0)
 +print(c)
 `;*/
             messageEl.setAttribute('class', 'diff-scroll');
-            const diffCode = Diff2Html.html(msg, {{
+            const diffCode = Diff2Html.html(msg, {
                 drawFileList: false,
                 matching: 'lines',
                 outputFormat: 'side-by-side'
-            }});
+            });
             modalBox.style.maxWidth = '800px';
             messageEl.innerHTML = diffCode;
-        }} else {{
+        } else {
             modalBox.style.maxWidth = '400px';
             messageEl.textContent = msg;
-        }}
+        }
         modal.classList.add('active');
-    }}
+    }
     const skipModal = document.getElementById('skipReasonModal');
     const skipInput = document.getElementById('skipReasonInput');
 
-    function handleUserChoice(isAgreed) {{
+    function handleUserChoice(isAgreed) {
         modal.classList.remove('active');
-        if (isAgreed === 'skip') {{
-            if (new_msg) {{
+        if (isAgreed === 'skip') {
+            if (new_msg) {
                 new_msg = false;
-            }}
+            }
             // ---------- 跳过 → 打开“跳过原因”弹窗 ----------
             // 清空上一次输入
             skipInput.value = '';
@@ -3247,24 +3241,23 @@ print(b)
             skipModal.classList.add('active');
             // 聚焦输入框
             setTimeout(() => skipInput.focus(), 100);
-        }} else {{
+        } else {
             sendApprovalToBackend(isAgreed);
             wait_approval = false;
-        }}
-    }}
+        }
+    }
     window.handleUserChoice = handleUserChoice; // 暴露给全局
-    function sendApprovalToBackend(agreed) {{
-        fetch('http://{}:{}{}/approval?approval='+agreed).catch(error => {{
+    function sendApprovalToBackend(agreed) {
+        fetch(apiUrl('/approval', { approval: agreed })).catch(error => {
             console.error('Failed send approval to server:', error);
-        }});
-    }}
-    function sendNewMsgToBackend(msg) {{
-        fetch('http://{}:{}{}/instruction?msg='+msg).catch(error => {{
+        });
+    }
+    function sendNewMsgToBackend(msg) {
+        fetch(apiUrl('/instruction', { msg })).catch(error => {
             console.error('Failed send new instruction to server:', error);
-        }});
-    }}
-    //showApprovalWindow('是否允许运行该工具？', true);", PARAS.addr_str, PARAS.port, v, PARAS.addr_str, PARAS.port, v);
-    result += r###"
+        });
+    }
+    //showApprovalWindow('是否允许运行该工具？', true);
     // 提交跳过后的新指示
     function submitSkipReason() {
         const reason = skipInput.value.trim();
@@ -3329,7 +3322,7 @@ print(b)
         });
     }
     // 获取用户发起提问时提交的信息
-    async function get_url(start_microphone) {
+    async function get_url(start_microphone, signal) {
         const inputQuery = document.getElementById('input_query');
         const result = window.extractToolsAndQuestion(inputQuery.value); // 拆分 tool 和问题
 
@@ -3371,18 +3364,18 @@ print(b)
             if (req !== '') {{
                 document.getElementsByName('Input your query')[0].placeholder = '{} ...';
                 document.getElementById('input_query').disabled = true;
-                const res = await fetch('http://{}:{}{}/systemone', {{
+                const res = await fetch(apiUrl('/systemone'), {{
                     method: 'POST',
+                    signal,
                     headers: {{
                         'Content-Type': 'text/plain;charset=UTF-8',
                     }},
                     body: req,
                 }});
 
-                if (!res.ok) {{
-                    console.log(`systemone failed: HTTP ${{res.status}}`);
-                }}
+                if (!res.ok) throw new Error('System One HTTP ' + res.status);
                 const text = await res.text();
+                signal.throwIfAborted();
                 if (text !== '') {{
                     systemone_selected_tools.push(...text.split(',')); // 累积连续提问选择的相关工具
                 }}
@@ -3395,7 +3388,7 @@ print(b)
             }}
         }} else {{
             systemone_selected_tools = [];
-        }}", page_data.wait[3], PARAS.addr_str, PARAS.port, v, page_data.textarea);
+        }}", page_data.wait[3], page_data.textarea);
     result += r###"
         // plan mode
         var para_plan = document.getElementById("select-plan").checked;
@@ -3405,20 +3398,10 @@ print(b)
         var para_effort = document.getElementById("select-effort").value;
         // 获取输入的对话名称
         var para_chat_name = document.getElementById("input-chat-name").value;
-        // 获取输入的uuid
-        var para_uuid = document.getElementById("input-uuid").value;
-        not_select_uuid = true;
-        if (para_uuid === '') { // 输入的uuid优先级要高于下拉选择的uuid
-            para_uuid = document.getElementById("select-related-uuid").value;
-            if (para_uuid === last_dropdown_uuid) {
-                para_uuid = '';
-            } else {
-                not_select_uuid = false;
-                last_dropdown_uuid = para_uuid;
-            }
-        } else {
-            last_dropdown_uuid = para_uuid;
-        }
+        // 仅在主动跳转时发送目标 uuid，普通请求只传 current_uuid。
+        const typed = document.getElementById('input-uuid').value.trim().toLowerCase();
+        const target = typed || document.getElementById('select-related-uuid').value;
+        let para_uuid = target && target !== '-1' && target !== currentUuid ? target : '';
         // 获取输入的temperature
         var para_temperature = document.getElementById("input-temperature").value;
         // 获取输入的top-p
@@ -3432,8 +3415,10 @@ print(b)
         // 使用选择的prompt开启新对话
         var para_prompt = document.getElementById("select-prompt").value;
         if (para_prompt !== '-1') {
-            para_chat_name = ''; // 开启新对话跳转时，不使用当前对话的名称
+            para_chat_name = '';
+            para_uuid = '';
         }
+        not_select_uuid = !para_uuid;
         // 使用选择生成音频的声音
         var para_voice = document.getElementById("select-voice").value;
         // 输入框无效，并显示信息
@@ -3450,11 +3435,15 @@ print(b)
         }}", page_data.wait[0], page_data.wait[1], page_data.wait[2]);
     result += r###"
         document.getElementById('input_query').disabled = true; // 完成回复之前禁止继续提问
-        // 将参数加到问题后面
-        let req2 = q+"&model="+para_model+"&chatname="+para_chat_name+"&uuid="+para_uuid+"&stream="+para_stm+"&web="+para_web+"&num="+para_num+"&prompt="+para_prompt+"&voice="+para_voice+"&effort="+para_effort+"&temp="+para_temperature+"&topp="+para_top_p+"&tools="+para_tool+"&copychat="+copy_chat+"&compress="+compress+"&plan="+para_plan+"&skills="+para_skill+"&microphone="+start_microphone;
+        const req2 = {
+            q, model: para_model, chatname: para_chat_name, uuid: para_uuid || undefined,
+            stream: para_stm, web: para_web, num: para_num, prompt: para_prompt,
+            voice: para_voice, effort: para_effort, temp: para_temperature, topp: para_top_p,
+            tools: para_tool, copychat: copy_chat, compress, plan: para_plan,
+            skills: para_skill, microphone: start_microphone
+        };
         copy_chat = 'false';
         compress = 'false';
-        //console.log(req2);
         return [req, req2];
     }
     // 回答完成后恢复提问输入框
@@ -3462,9 +3451,12 @@ print(b)
 "###;
     result += &format!("        submit_send_stop.innerHTML = \"<img src='{}' class='search_btn' aria-hidden='true' />\";\n", ICON_SEND);
     result += r###"        isStopped = true;
-        document.getElementById("select-prompt").value = '-1'; // prompt恢复为不开启新会话
+        setSwitchPending(false);
+        const choices = document.getElementById('select-related-uuid');
+        choices.value = Array.from(choices.options).some(o => o.value === currentUuid) ? currentUuid : '-1';
+        document.getElementById("select-prompt").value = '-1';
         //document.getElementById("input-chat-name").value = ''; // 清空填写的对话名称
-        document.getElementById("input-uuid").value = ''; // 清空填写的uuid，此时左下“current uuid”中显示的即是填写的uuid
+        document.getElementById("input-uuid").value = ''; // 清空填写的uuid
         document.getElementById("input_query").value = "";
         document.getElementById('input_query').disabled = false; // 已完成回复，可以继续提问
 "###;
@@ -3474,6 +3466,21 @@ print(b)
     }
     // 提交问题并获取答案
     let controller = null;
+    function setSwitchPending(pending) {
+        document.querySelector('footer').inert = pending;
+        document.getElementById('upload-file').disabled = pending;
+        document.getElementById('select-related-uuid').disabled = pending;
+        document.getElementById('select-prompt').disabled = pending;
+        document.getElementById('input-uuid').disabled = pending;
+    }
+    function clearConversation() {
+        clear_all_child('scrolldown');
+        already_clear_log = true;
+        current_id = 0;
+        qa_num = 0;
+        m_num = 0;
+        last_is_answer = true;
+    }
     async function send_query_receive_answer(start_microphone) {
         // 从服务器获取stream内容
         no_message = true;
@@ -3484,43 +3491,54 @@ print(b)
 "###;
     result += &format!("        submit_send_stop.innerHTML = \"<img src='{}' class='search_btn' style='width: 50px;' aria-hidden='true' />\";\n", ICON_STOP);
     result += r###"        isStopped = false;
-        // 由于EventSource不支持post，因此无法将问题通过body传递，只能放到url中通过url参数传递，但url有长度限制（好像大部分浏览器是2k），因此输入内容长度不能太长
-        // 这里用fetch发送post，将问题字符串通过body传递，其他简单参数通过url传递
-        let [req, req2] = await get_url(start_microphone);
-        controller = new AbortController();
-        const response = await fetch(address+req2, {
-            method: 'POST',
-            signal: controller.signal,
-            headers: {
-                'Content-Type': 'text/plain;charset=UTF-8',
-                'Accept': 'text/event-stream'
-            },
-            body: req,
-        });
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = ''; // Buffer to accumulate partial messages
-        // 解析数据
-        while (!isStopped) {
-            try {
+        const sourceUuid = currentUuid;
+        const active = new AbortController();
+        controller = active;
+        setSwitchPending(true);
+        let buffer = '';
+        let responseUuid;
+        try {
+            const [req, params] = await get_url(start_microphone, active.signal);
+            if (controller !== active || active.signal.aborted) return;
+            const response = await fetch(apiUrl('/chat', params, sourceUuid), {
+                method: 'POST',
+                signal: active.signal,
+                headers: {
+                    'Content-Type': 'text/plain;charset=UTF-8',
+                    'Accept': 'text/event-stream'
+                },
+                body: req
+            });
+            if (controller !== active || active.signal.aborted) return;
+            if (!response.ok || !response.body) throw new Error('Chat HTTP ' + response.status);
+            // 第一条审批或附件可能早于 metadata，先用响应头确认所属对话。
+            responseUuid = response.headers.get('X-Chat-UUID');
+            if (responseUuid) {
+                setCurrentUuid(responseUuid);
+                if (sourceUuid !== responseUuid) clearConversation();
+            }
+            setSwitchPending(false);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            while (true) {
                 const { done, value } = await reader.read();
-                if (done) {
-                    // Process any remaining data in buffer if it forms a complete message
-                    if (buffer.trim()) processSseBuffer(); 
-                    break;
-                }
-                buffer += decoder.decode(value, { stream: true }); // stream: true is important
+                if (controller !== active || active.signal.aborted) return;
+                buffer += decoder.decode(value, { stream: !done });
                 processSseBuffer();
-            } catch (e) {
-                if (e.name === 'AbortError') {
-                    console.log('The request has been terminated');
-                } else {
-                    //console.error(`Failed to parse JSON for event '${currentEvent}':`, e, 'Raw data:', eventData);
-                    console.log('Failed to parse JSON:', e);
-                }
+                if (done) break;
+            }
+        } catch (error) {
+            if (controller === active && !active.signal.aborted) {
+                active.abort();
+                console.error('Chat request failed:', error);
+                alert(error.message);
+            }
+        } finally {
+            if (controller === active) {
+                controller = null;
+                restore_input();
             }
         }
-        restore_input();
         // 解析完整数据
         function processSseBuffer() {
             let eolIndex;
@@ -3551,16 +3569,24 @@ print(b)
                 const jsonData = JSON.parse(eventData);
                 switch (currentEvent) {
                     case 'metadata':
+                        if (responseUuid && jsonData.current_uuid !== responseUuid) {
+                            throw new Error('Chat UUID mismatch');
+                        }
+                        if (!responseUuid) {
+                            responseUuid = jsonData.current_uuid;
+                            setCurrentUuid(responseUuid);
+                            if (sourceUuid !== responseUuid && !already_clear_log) clearConversation();
+                        }
                         incognito_toggle(jsonData.is_incognito);
                         my_toggle(jsonData.is_safe, 'left-safe', 'safe');
                         my_toggle(jsonData.is_systemone, 'left-systemone', 'systemone');
                         my_toggle(jsonData.is_ds_web, 'left-ds-web', 'ds-web');
                         my_toggle(jsonData.is_auto_hide, 'left-auto-hide', 'auto-hide');
-                        if (not_select_uuid) {
+                        if (not_select_uuid && currentUuid === sourceUuid) {
                             let answer_id = 'm'+(current_id - 1); // 当前回答的id
                             let msg_lr = document.getElementById(answer_id);
-                            const currentTitle = msg_lr.getAttribute("title");
-                            if (jsonData.current_token > 0) { // 回答结束，更新token数
+                            if (msg_lr && jsonData.current_token > 0) {
+                                const currentTitle = msg_lr.getAttribute("title");
 "###;
     result += &format!("                                msg_lr.setAttribute('title', currentTitle+jsonData.current_token+'{}');", page_data.m_qa_token[3]);
     result += r###"
@@ -3569,10 +3595,9 @@ print(b)
                             current_id = jsonData.id;
                         }
                         //console.log('Received metadata:', jsonData);
-                        // 更新页面左测当前uuid、问题token、答案token、prompt名称、相关uuid
+                        // 更新页面左测问题token、答案token、prompt名称、相关uuid
                         document.getElementById("input-chat-name").value = jsonData.chat_name;
                         document.getElementById("show-prompt").value = jsonData.prompt;
-                        document.getElementById("show-uuid").value = jsonData.current_uuid;
                         document.getElementById("show-in-token").value = jsonData.in_token;
                         document.getElementById("show-out-token").value = jsonData.out_token;
                         document.getElementById("show-context-token").value = jsonData.context_token;
@@ -3611,14 +3636,7 @@ print(b)
                         } else if (!wait_approval || jsonData.content !== '') {
                             //console.log('Received maindata:', jsonData);
                             // 如果信息是之前的问答记录，先清空当前所有信息
-                            if (!already_clear_log && jsonData.is_history) {
-                                clear_all_child('scrolldown');
-                                already_clear_log = true;
-                                current_id = 0;
-                                qa_num = 0;
-                                m_num = 0;
-                                last_is_answer = true;
-                            }
+                            if (!already_clear_log && jsonData.is_history) clearConversation();
                             // https://stackoverflow.com/questions/15275969/javascript-scroll-handler-not-firing
                             // https://www.answeroverflow.com/m/1302587682957824081
                             window.addEventListener('wheel', function(event) { // “scroll”无效
@@ -3819,7 +3837,7 @@ pub fn create_download_page(uuid: &str, err_str: Option<String>) -> String {
         None => {
             // 在保存当前chat记录之前，先去除当前uuid的messages末尾连续的问题，这些问题没有实际调用OpenAI api
             // pop_message_before_end(uuid); // 这里不要执行这一函数，只在关闭服务时执行，这里执行完，如果再继续输入问题，会因为id与服务端不对应而报错
-            get_log_for_display(uuid, true).3 // cookie对应的chat记录
+            get_log_for_display(uuid, true).3 // 当前对话的记录
         },
     };
     for log in logs.iter() {

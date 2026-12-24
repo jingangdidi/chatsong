@@ -10,7 +10,6 @@ use chrono::{Local, NaiveDateTime};
 use once_cell::sync::OnceCell;
 use ron::de::from_str;
 use serde::Deserialize;
-use time::Duration;
 
 /// token: 编码类型，返回CoreBPE对象
 /// prompt: 内置的prompt
@@ -112,10 +111,6 @@ struct Paras {
     #[argh(option, short = 'g')]
     graph: Option<String>,
 
-    /// cookie max age, default: 1DAY, support: SECOND, MINUTE, HOUR, DAY, WEEK
-    #[argh(option, short = 'm')]
-    maxage: Option<String>,
-
     /// allow sharing of all chat logs
     #[argh(switch, short = 'r')]
     share: bool,
@@ -208,7 +203,6 @@ pub struct ParsedParas {
     pub allowed_ip:   Option<Vec<String>>,         // allowed ip, 默认 None 表示不限制，可指定自己电脑的ip，只允许自己使用
     pub prompt:       HashMap<usize, [String; 2]>, // 存储prompt
     pub graph:        String,                      // 图文件，默认在指定输出路径下搜索最新的“时间戳.graph”，指定的文件不存在或没有搜索到则创建空图结构，每次使用`ctrl-c`停止服务时程序会自动保存图文件
-    pub maxage:       Duration,                    // cookie过期时间，默认1DAY，支持的单位：SECOND、MINUTE、HOUR、DAY、WEEK
     pub share:        bool,                        // 用户A将自己的uuid-a分享给用户B，用户B将自己的uuid-b与uuid-a建立间接关系（用户B在uuid-b页面左侧“uuid”中输入uuid-a），如果使用该参数，此时用户A可以看到用户B的uuid-b，如果不使用该参数，则用户A看不到用户B的uuid-b，即使用该参数则间接关系是双向的（互相可以看到建立间接关系的uuid-a和uuid-b），不使用该参数则间接关系是单向的（用户B可以看到uuid-a但用户A看不到uuid-b）
     pub english:      bool,                        // 是否展示英文界面，不指定则展示中文界面
     pub approval_all: bool,                        // approval to call all tools without pop-up prompts
@@ -347,16 +341,6 @@ pub async fn parse_para() -> Result<ParsedParas, MyError> {
         graph: match para.graph { // 图文件，默认在指定输出路径下搜索最新的“时间戳.graph”，指定的文件不存在或没有搜索到则创建空图结构，每次使用`ctrl-c`停止服务时程序会自动保存图文件
             Some(g) => g,
             None => "".to_string(),
-        },
-        maxage: match para.maxage { // cookie过期时间，默认1DAY，支持的单位：SECOND、MINUTE、HOUR、DAY、WEEK，不区分大小写
-            Some(m) => get_maxage(&m)?,
-            None => {
-                if !other_para.maxage.is_empty() {
-                    get_maxage(&other_para.maxage)?
-                } else {
-                    Duration::DAY
-                }
-            },
         },
         share: para.share, // 用户A将自己的uuid-a分享给用户B，用户B将自己的uuid-b与uuid-a建立间接关系（用户B在uuid-b页面左侧“uuid”中输入uuid-a），如果使用该参数，此时用户A可以看到用户B的uuid-b，如果不使用该参数，则用户A看不到用户B的uuid-b，即使用该参数则间接关系是双向的（互相可以看到建立间接关系的uuid-a和uuid-b），不使用该参数则间接关系是单向的（用户B可以看到uuid-a但用户A看不到uuid-b）
         english, // 是否展示英文界面，不指定则展示中文界面
@@ -500,68 +484,6 @@ fn get_addr(addr: &str) -> Result<[u8;4], MyError> {
         Ok(tmp_addr)
     } else {
         return Err(MyError::ParaError{para: format!("-a ip address must be x.x.x.x format, not {}", addr)})
-    }
-}
-
-/// 解析uuid过期时间
-fn get_maxage(m: &str) -> Result<Duration, MyError> {
-    match m.to_lowercase() {
-        s if s.ends_with("second") => {
-            let n = s.strip_suffix("second").unwrap();
-            if n.is_empty() {
-                Ok(Duration::SECOND)
-            } else {
-                match n.parse::<i64>() {
-                    Ok(num) => Ok(Duration::seconds(num)),
-                    Err(e) => return Err(MyError::ParaError{para: format!("-m {}: {:?}", m, e)}),
-                }
-            }
-        },
-        s if s.ends_with("minute") => {
-            let n = s.strip_suffix("minute").unwrap();
-            if n.is_empty() {
-                Ok(Duration::MINUTE)
-            } else {
-                match n.parse::<i64>() {
-                    Ok(num) => Ok(Duration::minutes(num)),
-                    Err(e) => return Err(MyError::ParaError{para: format!("-m {}: {:?}", m, e)}),
-                }
-            }
-        },
-        s if s.ends_with("hour") => {
-            let n = s.strip_suffix("hour").unwrap();
-            if n.is_empty() {
-                Ok(Duration::HOUR)
-            } else {
-                match n.parse::<i64>() {
-                    Ok(num) => Ok(Duration::hours(num)),
-                    Err(e) => return Err(MyError::ParaError{para: format!("-m {}: {:?}", m, e)}),
-                }
-            }
-        },
-        s if s.ends_with("day") => {
-            let n = s.strip_suffix("day").unwrap();
-            if n.is_empty() {
-                Ok(Duration::DAY)
-            } else {
-                match n.parse::<i64>() {
-                    Ok(num) => Ok(Duration::days(num)),
-                    Err(e) => return Err(MyError::ParaError{para: format!("-m {}: {:?}", m, e)}),
-                }
-            }
-        },
-        s if s.ends_with("week") => {
-            let n = s.strip_suffix("week").unwrap();
-            if n.is_empty() {
-                Ok(Duration::WEEK)
-            } else {
-                match n.parse::<i64>() {
-                    Ok(num) => Ok(Duration::weeks(num)),
-                    Err(e) => return Err(MyError::ParaError{para: format!("-m {}: {:?}", m, e)}),
-                }
-            }
-        },
-        _ => return Err(MyError::ParaError{para: format!("-m only support SECOND, MINUTE, HOUR, DAY, WEEK, not {}", m)}),
     }
 }
 
@@ -768,7 +690,6 @@ struct Para {
     allowed_path:      String,                  // allowed path for tools, multiple paths separated by commas, default: ./
     #[serde(default, skip_serializing_if = "Option::is_none")]
     allowed_ip:        Option<Vec<String>>,     // allowed ip, 默认 None 表示不限制，可指定自己电脑的ip，只允许自己使用
-    maxage:            String,                  // cookie过期时间，默认1DAY，支持的单位：SECOND、MINUTE、HOUR、DAY、WEEK
     show_english:      bool,                    // true展示英文界面，false展示中文界面
     #[serde(default, skip_serializing_if = "Option::is_none")]
     skills_path:       Option<String>,          // skills路径
@@ -803,7 +724,6 @@ struct OtherPara {
     google_search_key: String,                      // 搜索api的key，去google开启并免费获取，每天免费100次搜索，使用google api进行搜索时要用，可以输入密码使用srx的search engine key
     allowed_path:      String,                      // allowed path for tools, multiple paths separated by commas, default: ./
     allowed_ip:        Option<Vec<String>>,         // allowed ip, 默认 None 表示不限制，可指定自己电脑的ip，只允许自己使用
-    maxage:            String,                      // cookie过期时间，默认1DAY，支持的单位：SECOND、MINUTE、HOUR、DAY、WEEK
     show_english:      bool,                        // true展示英文界面，false展示中文界面
     skills_path:       Option<String>,              // skills路径
     memory_path:       Option<String>,              // memory路径
@@ -961,7 +881,6 @@ impl Api {
                     threshold:         all_para.threshold,                          // system one 阈值，默认0.7，最大概率的选项小于该阈值则舍弃
                     bgc:               all_para.bgc,                                // 页面背景色
                     outpath:           all_para.outpath,                            // 问答结果输出路径
-                    maxage:            all_para.maxage,                             // cookie过期时间，默认1DAY，支持的单位：SECOND、MINUTE、HOUR、DAY、WEEK
                     show_english:      all_para.show_english,                       // true展示英文界面，false展示中文界面
                     prompt,                                                         // key: 序号，value: (prompt名称, prompt内容)
                     external_tools:    ExternalTools::new(all_para.external_tools), // external tools

@@ -2,7 +2,7 @@
 
 ## Initiate a New Conversation
 - On the left panel, `start new chat` displays prompts defined in `config.txt`. Selecting any option triggers a fresh conversation. The name of the active prompt appears under "current prompt" in the sidebar.
-- The `maxage` setting in `config.txt` determines how long a conversation remains persistent after its last interaction. If the time elapsed exceeds this threshold, such as the default 1DAY, a new session will automatically begin upon re-entry. Previous conversations may still be accessed by entering their `uuid`. For instance, if the final query was made at 9 AM, the same session persists until 9 AM the next day, even without closing the page; beyond that window, a new chat is initiated. This mechanism prevents unrelated queries from polluting a single dialogue thread.
+- Open `/v1` in a new tab to start a separate conversation. Reload or reopen the full URL with `current_uuid` to resume it. Duplicating a tab shares the same conversation.
 - Each query allows you to define or modify the current conversation title.
 <img src="https://github.com/jingangdidi/chatsong/raw/main/doc/start_new_chat_en.png" width="20%">
 <img src="https://github.com/jingangdidi/chatsong/raw/main/doc/prompt_1.5x.gif">

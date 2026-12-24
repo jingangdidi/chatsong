@@ -8,7 +8,7 @@ use axum::{
     extract::{Query, OriginalUri, ConnectInfo},
     response::{Response, IntoResponse},
 };
-use axum_extra::extract::cookie::CookieJar;
+use super::chat_uuid::ChatUuid;
 use chrono::Local;
 use once_cell::sync::Lazy;
 use openai_dive::v1::{
@@ -42,8 +42,6 @@ use crate::{
         insert_message, // 将指定message插入到指定uuid的messages中
         get_messages, // 获取指定uuid最近的指定数量个message
         contain_uuid, // 检查服务端是否有指定uuid的数据
-        create_cookie, // 根据指定uuid创建cookie
-        update_cookie_max_age, // 更新指定CookieJar的max-age
         get_token, // 获取指定uuid问题和答案的总token数
         get_prompt, // 获取指定prompt序号对应的prompt字符串，如果不存在则返回空字符串
         create_uuid_dir, // uuid文件夹不存在则创建
@@ -317,13 +315,28 @@ fn format_sse_message<T: Serialize>(uuid: &str, event_name: &str, data: &T) -> R
     Ok(format!("event: {}\ndata: {}\n\n", event_name, json_data).into_bytes())
 }
 
-/// Handler for `/嵌套的前缀/chat` GET
-/// 解析url中的参数，存储到HashMap
-/// 例如访问：http://127.0.0.1:8080/chat?cx=912b8adxxxx8e41a9&q=how+to+use+cubecl&num=10&key=AIzaSyAOi2Dxxxxrv0cZKcl0RX8WLs70-vQwiBM
-/// 解析得到：{"cx": "912b8adxxxx8e41a9", "q": "how to use cubecl", "num": "10", "key": "AIzaSyAOi2Dxxxxrv0cZKcl0RX8WLs70-vQwiBM"}
-/// stream格式：https://www.ruanyifeng.com/blog/2017/05/server-sent_events.html
-pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>, jar: CookieJar, body: String) -> Result<(CookieJar, impl IntoResponse), MyError> {
-    let mut client_para = ClientPara::new(&params, jar)?;
+/// POST /v1/chat。先返回实际对话 UUID，供流式回答期间的审批和指令使用。
+pub async fn chat(
+    Query(params): Query<HashMap<String, String>>,
+    uri: OriginalUri,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ChatUuid(current_uuid): ChatUuid,
+    body: String,
+) -> Result<impl IntoResponse, MyError> {
+    let (id, response) = chat_inner(params, uri, addr, Some(current_uuid), body).await?;
+    Ok(([("x-chat-uuid", id)], response))
+}
+
+/// 网页传入当前对话，bot 独立新建时没有来源对话。
+pub(crate) async fn chat_inner(
+    params: HashMap<String, String>,
+    uri: OriginalUri,
+    addr: SocketAddr,
+    current_uuid: Option<String>,
+    body: String,
+) -> Result<(String, Response), MyError> {
+    let client_para = ClientPara::new(&params, current_uuid)?;
+    let mut response_uuid = client_para.uuid.clone();
     // 检查是否服务端所在电脑发起的请求
     let ip = addr.ip();
     let is_local = is_local_request(&ip);
@@ -349,7 +362,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     add_edge(&tmp_uuid, &new_uuid, true);
                     event!(Level::INFO, "copy chat: {} --> {}", tmp_uuid, new_uuid);
                     tmp_uuid = new_uuid;
-                    client_para.cookie_jar = client_para.cookie_jar.add(create_cookie(tmp_uuid.clone()));
+                    response_uuid = tmp_uuid.clone();
                 } else {
                     event!(Level::WARN, "{} copy chat failed", tmp_uuid);
                 };
@@ -382,7 +395,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     .header("Access-Control-Allow-Origin", "*")
                     .body(Body::from_stream(tmp_stream))
                 {
-                    Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                    Ok(resp) => Ok((response_uuid, resp)),
                     Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                 }
             } else if client_para.compression {
@@ -441,7 +454,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                         .header("Access-Control-Allow-Origin", "*")
                         .body(Body::from_stream(tmp_stream))
                     {
-                        Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                        Ok(resp) => Ok((response_uuid, resp)),
                         Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                     }
                 } else {
@@ -477,7 +490,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                         .header("Access-Control-Allow-Origin", "*")
                         .body(Body::from_stream(tmp_stream))
                     {
-                        Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                        Ok(resp) => Ok((response_uuid, resp)),
                         Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                     }
                 }
@@ -596,7 +609,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                     .header("Access-Control-Allow-Origin", "*")
                     .body(Body::from_stream(tmp_stream))
                 {
-                    Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                    Ok(resp) => Ok((response_uuid, resp)),
                     Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                 }
             } else {
@@ -784,7 +797,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                         .header("Access-Control-Allow-Origin", "*")
                         .body(Body::from_stream(tmp_stream))
                     {
-                        Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                        Ok(resp) => Ok((response_uuid, resp)),
                         Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                     }
                 } else {
@@ -849,7 +862,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             .header("Access-Control-Allow-Origin", "*")
                             .body(Body::from_stream(tmp_stream))
                         {
-                            Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                            Ok(resp) => Ok((response_uuid, resp)),
                             Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                         }
                     } else {
@@ -910,7 +923,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                             .header("Access-Control-Allow-Origin", "*")
                             .body(Body::from_stream(tmp_stream))
                         {
-                            Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                            Ok(resp) => Ok((response_uuid, resp)),
                             Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
                         }
                     }
@@ -1093,7 +1106,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
                 .header("Access-Control-Allow-Origin", "*")
                 .body(Body::from_stream(tmp_stream))
             {
-                Ok(resp) => Ok((client_para.cookie_jar, resp)),
+                Ok(resp) => Ok((response_uuid, resp)),
                 Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
             }
         }
@@ -1115,7 +1128,7 @@ pub async fn chat(Query(params): Query<HashMap<String, String>>, uri: OriginalUr
             .header("Access-Control-Allow-Origin", "*")
             .body(Body::from_stream(tmp_stream))
         {
-            Ok(resp) => Ok((client_para.cookie_jar, resp)),
+            Ok(resp) => Ok((response_uuid, resp)),
             Err(e) => Err(MyError::ResponseError{uuid: client_para.uuid, error: e}),
         }
     }
@@ -1177,7 +1190,6 @@ struct ClientPara {
     reasoning:       bool, // whether model is chain-of-thought
     qa_msg_p:        Option<(usize, usize, bool)>, // (QA pair number, message number, wether contain prompt)
     uuid:            String,
-    cookie_jar:      CookieJar,
     load_uuid:       bool, // whether load previous chat log
     temperature:     Option<f32>,
     top_p:           Option<f32>,
@@ -1196,7 +1208,7 @@ struct ClientPara {
 
 impl ClientPara {
     /// parse html paras
-    fn new(params: &HashMap<String, String>, jar: CookieJar) -> Result<Self, MyError> {
+    fn new(params: &HashMap<String, String>, current_uuid: Option<String>) -> Result<Self, MyError> {
         // 解析传递的prompt，prompt为`-1`表示不开启新会话，0表示开启新会话但无prompt，`>0`表示使用指定prompt开启新会话
         let prompt: Option<usize> = match params.get("prompt") {
             Some(p) => match p.as_str() {
@@ -1212,11 +1224,6 @@ impl ClientPara {
             Some(m) => PARAS.api.get_model_by_str(&m)?,
             None => PARAS.api.get_default_model()?,
         };
-        // 获取cookie值
-        let cookie_uuid = match jar.get("srx-tzn") { // 获取cookie
-            Some(c) => c.value().to_string(),
-            None => "".to_string(),
-        };
         // summarize chat history
         let compression = match params.get("compress") {
             Some(c) => c == "true",
@@ -1230,117 +1237,43 @@ impl ClientPara {
         // 提问时最多提交几对问答，或几个消息，以及是否包含prompt
         // 返回(问答对数量, 消息数量, 是否包含prompt)
         let qa_msg_p: Option<(usize, usize, bool)> = get_qa_msg_p(params.get("num"), compression)?;
-        // 解析传递的uuid，并设置cookie
-        let (uuid, cookie_jar, load_uuid/*, clear_page*/) = match prompt {
+        // 解析传递的uuid
+        let (uuid, load_uuid) = match prompt {
             Some(p) => {
-                let prompt_name_str = get_prompt(p); // 获取内置的prompt名称和内容
+                let prompt_name_str = get_prompt(p);
                 let tmp_uuid = Uuid::new_v4().to_string();
-                if !prompt_name_str[1].is_empty() { // 获取到prompt则写入该uuid的message中
-                    // 保存`prompt.txt`，记录该prompt的序号
+                if !prompt_name_str[1].is_empty() {
                     create_uuid_dir(&tmp_uuid)?;
                     let prompt_file = format!("{}/{}/prompt.txt", PARAS.outpath, &tmp_uuid);
                     write(&prompt_file, p.to_string()).map_err(|e| MyError::WriteFileError{file: prompt_file, error: e})?;
-                    // prompt插入到messages中
-                    let message = ChatMessage::User{
+                    let message = ChatMessage::User {
                         content: ChatMessageContent::Text(prompt_name_str[1].clone()),
                         name: None,
                     };
                     insert_message(&tmp_uuid, message, None, Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), false, DataType::Normal, qa_msg_p, &model, chat_name.clone(), false);
                 }
-                // 如果设置了无痕，则把当前uuid的问答信息都清空，返回true
-                if !check_incognito(&cookie_uuid) {
-                    // 添加新的直接关系
-                    add_edge(&cookie_uuid, &tmp_uuid, true);
-                    // 在跳转到其他uuid之前，先去除当前uuid的messages末尾连续的问题，这些问题没有实际调用OpenAI api
-                    pop_message_before_end(&cookie_uuid);
+                if let Some(old) = current_uuid.as_deref() {
+                    leave_chat(old, &tmp_uuid, true);
                 }
-                (
-                    tmp_uuid.clone(),
-                    jar.add(create_cookie(tmp_uuid)),
-                    true,
-                    //false,
-                )
-            },
-            None => match params.get("uuid") { // 不开启新会话，则解析uuid参数
-                Some(u) => {
-                    if u.is_empty() {
-                        if cookie_uuid.is_empty() { // 没有cookie，则重新生成一个uuid作为cookie
-                            let tmp_uuid = Uuid::new_v4().to_string();
-                            (
-                                tmp_uuid.clone(),
-                                jar.add(create_cookie(tmp_uuid)),
-                                false,
-                                //true,
-                            )
-                        } else { // 有cookie则cookie作为uuid，不重新生成uuid
-                            (
-                                cookie_uuid,
-                                update_cookie_max_age(jar), // 仅修改内部cookie的max-age
-                                false,
-                                //false,
-                            )
-                        }
-                    } else {
-                        // 如果设置了无痕，则把当前uuid的问答信息都清空，返回true
-                        let incognito_removed = check_incognito(&cookie_uuid);
-                        if contain_uuid(u) { // 发送的请求中指定了uuid，且存在于服务端，则不重新生成uuid，并用该uuid设置cookie
-                            if &cookie_uuid == u { // 如果指定的uuid与cookie值相同，则不需要修改
-                                (
-                                    cookie_uuid,
-                                    update_cookie_max_age(jar), // 仅修改内部cookie的max-age
-                                    false,
-                                    //false,
-                                )
-                            } else { // 如果指定的uuid与cookie值不相同，则用指定的uuid设置为cookie
-                                if !incognito_removed {
-                                    // 添加新的间接关系
-                                    add_edge(&cookie_uuid, &u, false);
-                                    // 在跳转到其他uuid之前，先去除当前uuid的messages末尾连续的问题，这些问题没有实际调用OpenAI api
-                                    pop_message_before_end(&cookie_uuid);
-                                }
-                                (
-                                    u.to_string(),
-                                    jar.add(create_cookie(u.clone())), // 已有cookie则更新，不存在则添加
-                                    true,
-                                    //false,
-                                )
-                            }
-                        } else { // 发送的请求中指定了uuid，但不存在于服务端，则舍弃指定的uuid，重新生成uuid，并用该uuid设置cookie
-                            let tmp_uuid = Uuid::new_v4().to_string();
-                            if !incognito_removed {
-                                // 添加新的直接关系
-                                add_edge(&cookie_uuid, &tmp_uuid, true);
-                                // 在跳转到其他uuid之前，先去除当前uuid的messages末尾连续的问题，这些问题没有实际调用OpenAI api
-                                pop_message_before_end(&cookie_uuid);
-                            }
-                            (
-                                tmp_uuid.clone(),
-                                jar.add(create_cookie(tmp_uuid)),
-                                false,
-                                //true,
-                            )
-                        }
+                (tmp_uuid, true)
+            }
+            None => {
+                let old = current_uuid.ok_or_else(|| MyError::ParaError {para: "current_uuid is required".to_owned()})?;
+                match params.get("uuid").map(String::as_str) {
+                    None | Some("") => (old, false),
+                    Some(target) if target == old.as_str() => (old, false),
+                    Some(target) if contain_uuid(target) => {
+                        leave_chat(&old, target, false);
+                        (target.to_owned(), true)
                     }
-                },
-                None => { // 发送的请求中没有指定uuid
-                    if cookie_uuid.is_empty() { // 没有cookie，则重新生成一个uuid作为cookie
-                        let tmp_uuid = Uuid::new_v4().to_string();
-                        (
-                            tmp_uuid.clone(),
-                            jar.add(create_cookie(tmp_uuid)),
-                            false,
-                            //true,
-                        )
-                    } else { // 有cookie则cookie作为uuid，不重新生成uuid
-                        ( // 有cookie则cookie作为uuid，不重新生成uuid
-                            cookie_uuid,
-                            update_cookie_max_age(jar), // 仅修改内部cookie的max-age
-                            false,
-                            //false,
-                        )
+                    Some(_) => {
+                        // 保留旧行为，目标不存在时新建，不采用客户端给出的未知目标
+                        let fresh = Uuid::new_v4().to_string();
+                        leave_chat(&old, &fresh, true);
+                        (fresh, false)
                     }
-                },
-            },
+                }
+            }
         };
         // uuid文件夹不存在则创建
         create_uuid_dir(&uuid)?;
@@ -1500,7 +1433,6 @@ impl ClientPara {
             reasoning,       // bool
             qa_msg_p,        // Option<(usize, usize, bool)>
             uuid,            // String
-            cookie_jar,      // CookieJar
             load_uuid,       // bool
             temperature,     // Option<f32>
             top_p,           // Option<f32>
@@ -1531,5 +1463,12 @@ pub fn is_local_request(ip: &IpAddr) -> bool {
             v6.is_loopback() || // ::1
             v6.is_unicast_link_local() // 链路本地地址
         },
+    }
+}
+
+fn leave_chat(old: &str, next: &str, direct: bool) {
+    if old != next && !check_incognito(old) {
+        add_edge(old, next, direct);
+        pop_message_before_end(old);
     }
 }

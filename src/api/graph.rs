@@ -215,13 +215,13 @@ impl Graph {
         // 根据时间戳进行排序
         related.sort_by(|a, b| b.1.cmp(&a.1)); // 根据节点的时间戳由新到旧排序
         related.into_iter().map(|u| {
-            let tmp_chat_name = get_chat_name(&u.0);
-            if tmp_chat_name.is_empty() {
-                (u.0, u.2)
+            let chat_name = get_chat_name(&u.0);
+            if chat_name.is_empty() {
+                (u.0, "Untitled".to_string())
             } else {
-                (u.0, format!("{}---{}", u.2, tmp_chat_name))
+                (u.0, chat_name)
             }
-        }).collect() // 舍弃时间戳，只返回Vec<(相关的uuid, uuid对应的prompt和对话名称)>
+        }).collect()
     }
 
     /// 保存当前图结构

@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use axum::extract::OriginalUri;
-use axum_extra::extract::cookie::CookieJar;
+use super::chat_uuid::ChatUuid;
 use once_cell::sync::Lazy;
 use tracing::{event, Level};
 
@@ -10,30 +9,24 @@ pub static GOAL: Lazy<Mutex<HashMap<String, Option<String>>>> = Lazy::new(|| Mut
 
 /// Handler for `/嵌套的前缀/goal` GET
 /// 开启 goal 模式
-pub async fn goal(uri: OriginalUri, jar: CookieJar) {
-    // 获取uuid
-    if let Some(c) = jar.get("srx-tzn") { // 获取cookie
-        let uuid = c.value().to_string();
-        let mut data = GOAL.lock().unwrap();
-        match data.get_mut(&uuid) {
-            Some(g) => if let Some(goal_content) = g {
-                if goal_content.is_empty() {
-                    event!(Level::INFO, "{} close goal mode", uuid);
-                    *g = None; // 开启 goal 模式后，没有输入内容，又关闭了 goal 则重置为 None
-                } else {
-                    event!(Level::INFO, "{} can not close active goal", uuid);
-                }
+pub async fn goal(ChatUuid(uuid): ChatUuid) {
+    let mut data = GOAL.lock().unwrap();
+    match data.get_mut(&uuid) {
+        Some(g) => if let Some(goal_content) = g {
+            if goal_content.is_empty() {
+                event!(Level::INFO, "{} close goal mode", uuid);
+                *g = None; // 开启 goal 模式后，没有输入内容，又关闭了 goal 则重置为 None
             } else {
-                event!(Level::INFO, "{} start goal mode", uuid);
-                *g = Some("".to_string()); // 还没有 goal，先设为空字符串，然后用问题更新实际 goal 内容
+                event!(Level::INFO, "{} can not close active goal", uuid);
             }
-            None => { // 还没有 goal，先设为空字符串，然后用问题更新实际 goal 内容
-                event!(Level::INFO, "{} start goal mode", uuid);
-                data.insert(uuid, Some("".to_string()));
-            },
+        } else {
+            event!(Level::INFO, "{} start goal mode", uuid);
+            *g = Some("".to_string()); // 还没有 goal，先设为空字符串，然后用问题更新实际 goal 内容
         }
-    } else {
-        event!(Level::INFO, "GET {}, set goal failed, no cookie", uri.path()); // 注意：`axum::http::Uri`只能捕获到`/hello`，不包含嵌套的`/嵌套的前缀`前缀，使用`OriginalUri`可以
+        None => { // 还没有 goal，先设为空字符串，然后用问题更新实际 goal 内容
+            event!(Level::INFO, "{} start goal mode", uuid);
+            data.insert(uuid, Some("".to_string()));
+        },
     }
 }
 

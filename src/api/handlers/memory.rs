@@ -5,12 +5,11 @@ use std::path::Path;
 use axum::{
     extract::{
         Query,
-        OriginalUri,
         ConnectInfo,
     },
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
+use super::chat_uuid::ChatUuid;
 use openai_dive::v1::{
     api::Client,
     resources::embedding::{
@@ -44,122 +43,116 @@ use crate::{
 };
 
 /// Handler for `/嵌套的前缀/memory` GET
-pub async fn memory(Query(params): Query<HashMap<String, String>>, ConnectInfo(addr): ConnectInfo<SocketAddr>, uri: OriginalUri, jar: CookieJar) -> Result<StatusCode, MyError> {
-    // 获取uuid
-    if let Some(c) = jar.get("srx-tzn") { // 获取cookie
-        let uuid = c.value().to_string();
-        // 提取并添加记忆
-        if let Some(m) = params.get("memory") {
-            // 检查是否服务端所在电脑发起的请求
-            let ip = addr.ip();
-            let is_local = is_local_request(&ip);
-            // 获取要记住的内容
-            let (for_memory, from_context) = if m.trim().is_empty() {
-                event!(Level::INFO, "{} remember the current conversation", uuid);
-                match get_qa_msg_p(params.get("num"), false) {
-                    Ok(qa_msg_p) => {
-                        update_qa_msg_num(&uuid, qa_msg_p);
-                        let messages = get_messages(&uuid);
-                        (messages.into_iter().map(|msg| format!("{:?}", msg)).collect::<Vec<String>>().join("\n"), true)
-                    },
-                    Err(e) => {
-                        event!(Level::ERROR, "{} get_qa_msg_p error: {}", uuid, e);
-                        return Ok(StatusCode::OK)
-                    },
-                }
-            } else {
-                event!(Level::INFO, "{} Remember the following content: {}", uuid, m.trim());
-                (m.trim().to_string(), false)
-            };
-            // 获取用于提取记忆的模型，返回 (api_key, endpoint, model, reasoning)
-            let model_for_memory = match params.get("model") {
-                Some(model) => match PARAS.api.get_model_by_str(&model) {
-                    Ok(model_for_memory) => model_for_memory,
-                    Err(e) => {
-                        event!(Level::ERROR, "{} get model for memory error: {}", uuid, e);
-                        return Ok(StatusCode::OK)
-                    },
+pub async fn memory(Query(params): Query<HashMap<String, String>>, ConnectInfo(addr): ConnectInfo<SocketAddr>, ChatUuid(uuid): ChatUuid) -> Result<StatusCode, MyError> {
+    // 提取并添加记忆
+    if let Some(m) = params.get("memory") {
+        // 检查是否服务端所在电脑发起的请求
+        let ip = addr.ip();
+        let is_local = is_local_request(&ip);
+        // 获取要记住的内容
+        let (for_memory, from_context) = if m.trim().is_empty() {
+            event!(Level::INFO, "{} remember the current conversation", uuid);
+            match get_qa_msg_p(params.get("num"), false) {
+                Ok(qa_msg_p) => {
+                    update_qa_msg_num(&uuid, qa_msg_p);
+                    let messages = get_messages(&uuid);
+                    (messages.into_iter().map(|msg| format!("{:?}", msg)).collect::<Vec<String>>().join("\n"), true)
                 },
-                None => match PARAS.api.get_default_model() {
-                    Ok(model_for_memory) => model_for_memory,
-                    Err(e) => {
-                        event!(Level::ERROR, "{} get default model for memory error: {}", uuid, e);
-                        return Ok(StatusCode::OK)
-                    },
+                Err(e) => {
+                    event!(Level::ERROR, "{} get_qa_msg_p error: {}", uuid, e);
+                    return Ok(StatusCode::OK)
                 },
-            };
-            // 提取记忆
-            let memory_summary = extract_memory(&for_memory, model_for_memory).await?;
-            // 计算 embedding
-            let embedding = get_embedding(&uuid, memory_summary.clone()).await?;
-            // 如果是服务端所在电脑发起的请求，key使用`local`存储到输出路径根路径下的`memory.json`，否则使用各自uuid并存储到各自uuid路径`uuid_memory.json`
-            let key = if is_local {
-                "local".to_string()
-            } else {
-                uuid.clone()
-            };
-            let mut data = MEMORY.lock().unwrap();
-            let old = match data.get_mut(&key) {
-                Some(memory) => memory.remember(for_memory, memory_summary, embedding, is_local),
-                None => {
-                    let memory_file = if is_local {
-                        format!("{}/memory.json", PARAS.memory_dir)
-                    } else {
-                        format!("{}/{}/{}_memory.json", PARAS.outpath, key, key)
-                    };
-                    let memory_path = Path::new(&memory_file);
-                    if memory_path.exists() && memory_path.is_file() {
-                        match SimpleMemory::load_from_file(&memory_file, is_local) {
-                            Ok(mut memory) => {
-                                let old = memory.remember(for_memory, memory_summary, embedding, is_local);
-                                data.insert(key, memory);
-                                old
-                            },
-                            Err(e) => {
-                                event!(Level::ERROR, "load memory file ({}) error: {}", memory_file, e);
-                                None
-                            },
-                        }
-                    } else {
-                        let mut memory = SimpleMemory::new(100, memory_file); // 设置最多100条记忆
-                        let old = memory.remember(for_memory, memory_summary, embedding, is_local);
-                        data.insert(key, memory);
-                        old
-                    }
+            }
+        } else {
+            event!(Level::INFO, "{} Remember the following content: {}", uuid, m.trim());
+            (m.trim().to_string(), false)
+        };
+        // 获取用于提取记忆的模型，返回 (api_key, endpoint, model, reasoning)
+        let model_for_memory = match params.get("model") {
+            Some(model) => match PARAS.api.get_model_by_str(&model) {
+                Ok(model_for_memory) => model_for_memory,
+                Err(e) => {
+                    event!(Level::ERROR, "{} get model for memory error: {}", uuid, e);
+                    return Ok(StatusCode::OK)
                 },
-            };
-            // 如果是本地记忆，且移除了旧记忆，则将旧记忆加到 memory_old.json 中
-            if is_local {
-                if let Some(old_notes) = old {
-                    match data.get_mut("old") {
-                        Some(memory) => memory.append_memory(old_notes),
-                        None => {
-                            let memory_file = format!("{}/memory_old.json", PARAS.memory_dir);
-                            let memory_path = Path::new(&memory_file);
-                            if memory_path.exists() && memory_path.is_file() {
-                                match SimpleMemory::load_from_file(&memory_file, is_local) {
-                                    Ok(mut memory) => {
-                                        memory.append_memory(old_notes);
-                                        data.insert("old".to_string(), memory);
-                                    },
-                                    Err(e) => event!(Level::ERROR, "load old memory file ({}) error: {}", memory_file, e),
-                                }
-                            } else {
-                                let mut memory = SimpleMemory::new(usize::MAX, memory_file);
-                                memory.append_memory(old_notes);
-                                data.insert("old".to_string(), memory);
-                            }
+            },
+            None => match PARAS.api.get_default_model() {
+                Ok(model_for_memory) => model_for_memory,
+                Err(e) => {
+                    event!(Level::ERROR, "{} get default model for memory error: {}", uuid, e);
+                    return Ok(StatusCode::OK)
+                },
+            },
+        };
+        // 提取记忆
+        let memory_summary = extract_memory(&for_memory, model_for_memory).await?;
+        // 计算 embedding
+        let embedding = get_embedding(&uuid, memory_summary.clone()).await?;
+        // 如果是服务端所在电脑发起的请求，key使用`local`存储到输出路径根路径下的`memory.json`，否则使用各自uuid并存储到各自uuid路径`uuid_memory.json`
+        let key = if is_local {
+            "local".to_string()
+        } else {
+            uuid.clone()
+        };
+        let mut data = MEMORY.lock().unwrap();
+        let old = match data.get_mut(&key) {
+            Some(memory) => memory.remember(for_memory, memory_summary, embedding, is_local),
+            None => {
+                let memory_file = if is_local {
+                    format!("{}/memory.json", PARAS.memory_dir)
+                } else {
+                    format!("{}/{}/{}_memory.json", PARAS.outpath, key, key)
+                };
+                let memory_path = Path::new(&memory_file);
+                if memory_path.exists() && memory_path.is_file() {
+                    match SimpleMemory::load_from_file(&memory_file, is_local) {
+                        Ok(mut memory) => {
+                            let old = memory.remember(for_memory, memory_summary, embedding, is_local);
+                            data.insert(key, memory);
+                            old
+                        },
+                        Err(e) => {
+                            event!(Level::ERROR, "load memory file ({}) error: {}", memory_file, e);
+                            None
                         },
                     }
+                } else {
+                    let mut memory = SimpleMemory::new(100, memory_file); // 设置最多100条记忆
+                    let old = memory.remember(for_memory, memory_summary, embedding, is_local);
+                    data.insert(key, memory);
+                    old
+                }
+            },
+        };
+        // 如果是本地记忆，且移除了旧记忆，则将旧记忆加到 memory_old.json 中
+        if is_local {
+            if let Some(old_notes) = old {
+                match data.get_mut("old") {
+                    Some(memory) => memory.append_memory(old_notes),
+                    None => {
+                        let memory_file = format!("{}/memory_old.json", PARAS.memory_dir);
+                        let memory_path = Path::new(&memory_file);
+                        if memory_path.exists() && memory_path.is_file() {
+                            match SimpleMemory::load_from_file(&memory_file, is_local) {
+                                Ok(mut memory) => {
+                                    memory.append_memory(old_notes);
+                                    data.insert("old".to_string(), memory);
+                                },
+                                Err(e) => event!(Level::ERROR, "load old memory file ({}) error: {}", memory_file, e),
+                            }
+                        } else {
+                            let mut memory = SimpleMemory::new(usize::MAX, memory_file);
+                            memory.append_memory(old_notes);
+                            data.insert("old".to_string(), memory);
+                        }
+                    },
                 }
             }
-            // 最后将已提取记忆的对话标注为 remembered
-            if from_context {
-                label_remembered(&uuid);
-            }
         }
-    } else {
-        event!(Level::INFO, "GET {}, set memory failed, no cookie", uri.path()); // 注意：`axum::http::Uri`只能捕获到`/hello`，不包含嵌套的`/嵌套的前缀`前缀，使用`OriginalUri`可以
+        // 最后将已提取记忆的对话标注为 remembered
+        if from_context {
+            label_remembered(&uuid);
+        }
     }
     Ok(StatusCode::OK)
 }

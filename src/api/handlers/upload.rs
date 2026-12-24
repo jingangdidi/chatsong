@@ -3,7 +3,7 @@ use std::fs::read;
 use std::net::SocketAddr;
 
 use axum::extract::{Multipart, OriginalUri, ConnectInfo};
-use axum_extra::extract::cookie::CookieJar;
+use super::chat_uuid::ChatUuid;
 use tokio::{
     fs::File,
     io::{AsyncWriteExt, BufWriter},
@@ -15,7 +15,6 @@ use openai_dive::v1::resources::chat::{
 };
 //use tokio_util::io::ReaderStream;
 use tracing::{event, Level};
-use uuid::Uuid;
 
 /// info: 记录所有用户的信息
 /// error: 定义的错误类型，用于错误传递
@@ -23,8 +22,6 @@ use crate::{
     code::project::merge_code, // 从上传的代码压缩包中获取所有脚本的代码，合并到一起，作为提问的问题
     error::MyError,
     info::{
-        create_cookie, // 根据指定uuid创建cookie
-        update_cookie_max_age, // 更新指定CookieJar的max-age
         create_uuid_dir, // uuid文件夹不存在则创建
         insert_message, // 将指定message插入到指定uuid的messages中
         DataType, // 存储问答信息的数据
@@ -42,16 +39,8 @@ use crate::pdf::extract_pdf_content; // 读取pdf文件，提取文本内容
 
 /// Handler for `/嵌套的前缀/upload` POST
 /// 将客户的上传的文件保存至服务端指定路径的uuid文件夹中
-pub async fn upload(uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>, jar: CookieJar, mut multipart: Multipart) -> Result<(CookieJar, String), MyError> {
+pub async fn upload(uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>, ChatUuid(uuid): ChatUuid, mut multipart: Multipart) -> Result<String, MyError> {
     event!(Level::INFO, "POST {}", uri.path()); // 注意：`axum::http::Uri`只能捕获到`/hello`，不包含嵌套的`/嵌套的前缀`前缀，使用`OriginalUri`可以
-    // 先判断是否有cookie，cookie值作为服务端uuid文件夹，不存在则生成uuid作为cookie
-    let (uuid, cookie_jar) = match jar.get("srx-tzn") {
-        Some(c) => (c.value().to_string(), update_cookie_max_age(jar)), // 仅修改内部cookie的max-age
-        None => {
-            let tmp_uuid = Uuid::new_v4().to_string();
-            (tmp_uuid.clone(), jar.add(create_cookie(tmp_uuid)))
-        },
-    };
     // uuid文件夹不存在则创建
     create_uuid_dir(&uuid)?;
     // 获取上传的每个文件，保存到服务端
@@ -149,5 +138,5 @@ pub async fn upload(uri: OriginalUri, ConnectInfo(addr): ConnectInfo<SocketAddr>
     }
     let response = serde_json::to_string(&file_token).map_err(|e| MyError::ToJsonStirngError{uuid: uuid, error: e})?;
 
-    Ok((cookie_jar, response))
+    Ok(response)
 }

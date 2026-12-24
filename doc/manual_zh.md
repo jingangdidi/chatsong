@@ -2,7 +2,7 @@
 
 ## 开启新对话
 - 页面左侧`开启新对话`是`config.txt`中自定义的prompt，选择其中一个就会开启新对话，当前对话使用的prompt名称会显示在页面左侧`当前prompt`中。
-- `config.txt`中`maxage`设置当前使用的对话，在最后一次提问后多长时间内，再次打开页面还显示该对话，如果超过了`maxage`则会开启一个新对话，之前的对话可通过在`uuid`中输入对话的uuid访问。例如默认`1DAY`，当前对话最后一次提问是9点，第二天9点之前再次打开页面（或没关闭页面直接提问），还显示这个对话，可继续提问，若在9点后打开页面（或没关闭页面直接提问），会自动开启一个新对话。这个设置是为了避免不相关的问题都在同一个对话中。
+- 在新标签页打开 `/v1` 可新建独立对话。刷新页面或重新打开带 `current_uuid` 的完整链接可继续原对话。复制标签页会共享同一个对话。
 - 每次提问时都可以填写或修改`当前对话名称`。
 <img src="https://github.com/jingangdidi/chatsong/raw/main/doc/start_new_chat_zh.png" width="20%">
 <img src="https://github.com/jingangdidi/chatsong/raw/main/doc/prompt_1.5x.gif">

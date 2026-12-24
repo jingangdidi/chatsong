@@ -217,8 +217,10 @@ cargo build --release --features asr-cuda,tts-cuda
 ```
 
 ## 🚥 命令行参数
+在新标签页打开 `/v1` 可新建独立对话。刷新页面或重新打开带 `current_uuid` 的完整链接可继续原对话。复制标签页会共享同一个对话。
+
 ```
-Usage: chatsong [-c <config>] [-a <addr>] [-p <port>] [-e <engine-key>] [-s <search-key>] [-C <channels>] [-w <allowed-path>] [-g <graph>] [-m <maxage>] [-r] [-l] [-A] [-k] -d <asr-dir> -D <tts-dir> [-R <ref-audio>] [-E <role>] [-W <wake-words>] [-P <stop-words>] [-S <skills>] [-b <bgc>] [-o <outpath>]
+Usage: chatsong [-c <config>] [-a <addr>] [-p <port>] [-e <engine-key>] [-s <search-key>] [-C <channels>] [-w <allowed-path>] [-g <graph>] [-r] [-l] [-A] [-k] -d <asr-dir> -D <tts-dir> [-R <ref-audio>] [-E <role>] [-W <wake-words>] [-P <stop-words>] [-S <skills>] [-b <bgc>] [-o <outpath>]
 
 server for LLM api
 
@@ -231,7 +233,6 @@ Options:
   -C, --channels      channel, multiple channels separated by `::`, currently only supports discord: `-C discord:token:guild_id`
   -w, --allowed-path  allowed path, used for call tools, multiple paths separated by commas, default: ./
   -g, --graph         graph file, default: search for the latest *.graph file in the output path
-  -m, --maxage        cookie max age, default: 1DAY, support: SECOND, MINUTE, HOUR, DAY, WEEK
   -r, --share         allow sharing of all chat logs
   -l, --english       chat page show english
   -A, --approval-all  approval to call all tools without pop-up prompts
@@ -256,7 +257,6 @@ Options:
     google_engine_key: "",         // 可以空着，网络搜索时要用
     google_search_key: "",         // 可以空着，网络搜索时要用
     allowed_path: "./",            // 可以空着，调用工具时允许读写的路径，多个路径用英文逗号间隔，默认当前路径
-    maxage: "1DAY",                // 必填，cookie的maxage，支持：SECOND, MINUTE, HOUR, DAY, WEEK
     show_english: true,            // 必填，true表示英文页面，fasle表示中文页面
     skills_path: Some("./skills"), // skills路径，可选，不使用skills则填写None
     bgc: "1",                      // 页面背景颜色，支持hex颜色（例如#F5F5DC、#fff、#000），或使用内置的4种浅色背景：1(#E6E6E6)、2(#F5F5DC)、3(#FFFFE0)、4(#E6E6FA)，默认1

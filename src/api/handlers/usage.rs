@@ -102,13 +102,11 @@ Sidebar Settings
             No: Responding based on the model's intrinsic knowledge repository.
         8. current prompt
             Displays the active prompt name.
-        9. current uuid
-            Identifier for the ongoing dialogue.
-        10. input token
+        9. input token
             The total input tokens used in the current dialogue.
-        11. output token
+        10. output token
             The total output tokens used in the current dialogue.
-        12. context usage
+        11. context usage
             The combined volume of the most recent request-response cycle.
     Back parameters:
         1. reasoning effort
@@ -225,13 +223,11 @@ Sidebar Settings
             Yes表示对输入的问题进行网络搜索，或解析输入的url内容，基于搜索或解析的内容进行回答，No表示基于模型自身的知识库进行回答
         8. 当前prompt
             显示当前对话的prompt名称
-        9. 当前uuid
-            当前对话的uuid，使用该uuid可切换不同对话
-        10. 输入的总token
+        9. 输入的总token
             当前对话输入问题的token总数
-        11. 输出的总token
+        10. 输出的总token
             当前对话输出内容的token总数
-        12. 上下文使用量
+        11. 上下文使用量
             当前对话最后一次提问时，发送的总token+收到的总token，用于评估上下文使用量
     反面参数：
         1. 思考的深度

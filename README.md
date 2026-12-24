@@ -230,8 +230,10 @@ cargo build --release --features asr-cuda,tts-cuda
 ```
 
 ## 🚥 Arguments
+Open `/v1` in a new tab to start a separate conversation. Reload or reopen the full URL with `current_uuid` to resume it. Duplicating a tab shares the same conversation.
+
 ```
-Usage: chatsong [-c <config>] [-a <addr>] [-p <port>] [-e <engine-key>] [-s <search-key>] [-C <channels>] [-w <allowed-path>] [-g <graph>] [-m <maxage>] [-r] [-l] [-A] [-k] -d <asr-dir> -D <tts-dir> [-R <ref-audio>] [-E <role>] [-W <wake-words>] [-P <stop-words>] [-S <skills>] [-b <bgc>] [-o <outpath>]
+Usage: chatsong [-c <config>] [-a <addr>] [-p <port>] [-e <engine-key>] [-s <search-key>] [-C <channels>] [-w <allowed-path>] [-g <graph>] [-r] [-l] [-A] [-k] -d <asr-dir> -D <tts-dir> [-R <ref-audio>] [-E <role>] [-W <wake-words>] [-P <stop-words>] [-S <skills>] [-b <bgc>] [-o <outpath>]
 
 server for LLM api
 
@@ -244,7 +246,6 @@ Options:
   -C, --channels      channel, multiple channels separated by `::`, currently only supports discord: `-C discord:token:guild_id`
   -w, --allowed-path  allowed path, used for call tools, multiple paths separated by commas, default: ./
   -g, --graph         graph file, default: search for the latest *.graph file in the output path
-  -m, --maxage        cookie max age, default: 1DAY, support: SECOND, MINUTE, HOUR, DAY, WEEK
   -r, --share         allow sharing of all chat logs
   -l, --english       chat page show english
   -A, --approval-all  approval to call all tools without pop-up prompts
@@ -269,7 +270,6 @@ Options:
     google_engine_key: "",         // optional, used for web search
     google_search_key: "",         // optional, used for web search
     allowed_path: "./",            // optional, allowed path for tools, multiple paths separated by commas, default: ./
-    maxage: "1DAY",                // required, cookie maxage, support: SECOND, MINUTE, HOUR, DAY, WEEK
     show_english: true,            // required, true: show english page，false: show chinese page
     skills_path: Some("./skills"), // skills path
     bgc: "1",                      // background color, support hex color (e.g. #F5F5DC, #fff, #000), or built-in color: 1(#E6E6E6), 2(#F5F5DC), 3(#FFFFE0), 4(#E6E6FA), default: 1

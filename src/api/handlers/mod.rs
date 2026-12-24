@@ -1,3 +1,4 @@
+pub(super) mod chat_uuid;
 pub mod hello; // `GET /嵌套的前缀/hello`
 pub mod demo_status; // `GET /嵌套的前缀/demo-status`
 pub mod user; // `POST /嵌套的前缀/create-user`和`GET /嵌套的前缀/users`
